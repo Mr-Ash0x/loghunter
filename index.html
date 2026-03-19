@@ -1,0 +1,1741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LOGHUNTER — SOC Log Analysis Training Simulator</title>
+<meta name="description" content="Interactive SOC Analyst training game. Practice reading raw logs, identifying attacks, and making triage decisions. Free, browser-based, no install needed.">
+<meta name="author" content="SOC Training">
+<meta property="og:title" content="LOGHUNTER — SOC Training Simulator">
+<meta property="og:description" content="Train to become a SOC Analyst by analyzing real log examples. 5 game modes, 50+ questions.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#00e676">
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;400;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #06080d;
+  --panel: #0a0e17;
+  --card: #0e1420;
+  --border: #1a2438;
+  --border2: #243352;
+  --text: #c8d8f0;
+  --muted: #3d5070;
+  --dim: #1a2438;
+
+  --green: #00e676;
+  --green2: #00c853;
+  --cyan: #18ffff;
+  --cyan2: #00e5ff;
+  --red: #ff1744;
+  --red2: #ff5252;
+  --amber: #ffab00;
+  --amber2: #ffd740;
+  --blue: #448aff;
+  --purple: #e040fb;
+  --orange: #ff6d00;
+
+  --glow-g: 0 0 20px rgba(0,230,118,0.4);
+  --glow-r: 0 0 20px rgba(255,23,68,0.4);
+  --glow-c: 0 0 20px rgba(24,255,255,0.3);
+  --glow-a: 0 0 20px rgba(255,171,0,0.3);
+}
+
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Exo 2', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Subtle grid */
+body::before {
+  content:'';position:fixed;inset:0;
+  background-image:
+    linear-gradient(rgba(0,230,118,0.02) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,230,118,0.02) 1px,transparent 1px);
+  background-size:60px 60px;
+  pointer-events:none;z-index:0;
+}
+
+/* ── SCREENS ── */
+.screen { position:relative; z-index:1; display:none; }
+.screen.active { display:block; }
+
+/* ══════════════════════════════════════════
+   TITLE SCREEN
+══════════════════════════════════════════ */
+#titleScreen {
+  min-height:100vh;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  padding:40px 20px;
+  text-align:center;
+}
+
+.title-badge {
+  font-family:'JetBrains Mono',monospace;
+  font-size:11px;letter-spacing:5px;
+  color:var(--green);text-transform:uppercase;
+  border:1px solid rgba(0,230,118,0.3);
+  padding:6px 18px;border-radius:20px;
+  background:rgba(0,230,118,0.05);
+  margin-bottom:28px;
+  animation:pulseGlow 3s infinite;
+}
+@keyframes pulseGlow{0%,100%{box-shadow:0 0 8px rgba(0,230,118,0.2)}50%{box-shadow:0 0 20px rgba(0,230,118,0.5)}}
+
+.title-logo {
+  font-size:clamp(42px,8vw,90px);
+  font-weight:900;
+  letter-spacing:-2px;
+  line-height:1;
+  margin-bottom:10px;
+}
+.title-logo .t1{color:#fff}
+.title-logo .t2{color:var(--green);text-shadow:var(--glow-g)}
+.title-logo .t3{color:var(--cyan);text-shadow:var(--glow-c)}
+
+.title-sub {
+  font-family:'JetBrains Mono',monospace;
+  font-size:13px;color:var(--muted);
+  letter-spacing:3px;text-transform:uppercase;
+  margin-bottom:50px;
+}
+
+/* ANIMATED TERMINAL PREVIEW */
+.title-terminal {
+  background:var(--panel);
+  border:1px solid var(--border2);
+  border-radius:12px;
+  overflow:hidden;
+  width:min(680px,95vw);
+  margin:0 auto 50px;
+  box-shadow:0 20px 60px rgba(0,0,0,0.5),var(--glow-g);
+}
+.tt-bar {
+  background:var(--card);
+  padding:10px 16px;
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:8px;
+}
+.tt-dot{width:10px;height:10px;border-radius:50%;}
+.tt-dot.r{background:#ff5f57}.tt-dot.y{background:#febc2e}.tt-dot.g{background:#28c840}
+.tt-label{margin-left:8px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted)}
+.tt-body{padding:18px 20px;font-family:'JetBrains Mono',monospace;font-size:12px;line-height:2.1;text-align:left}
+.tt-line{overflow:hidden;white-space:nowrap;opacity:0;animation:typeLine 0.1s forwards}
+.tt-line.l1{animation-delay:0.3s}.tt-line.l2{animation-delay:1.1s}
+.tt-line.l3{animation-delay:1.8s}.tt-line.l4{animation-delay:2.5s}
+.tt-line.l5{animation-delay:3.2s}.tt-line.l6{animation-delay:3.9s}
+@keyframes typeLine{to{opacity:1}}
+.tt-green{color:var(--green)}.tt-red{color:var(--red)}
+.tt-amber{color:var(--amber)}.tt-cyan{color:var(--cyan)}
+.tt-muted{color:var(--muted)}.tt-white{color:#fff}
+.tt-cursor{display:inline-block;width:8px;height:13px;background:var(--green);animation:blink 1s infinite;vertical-align:middle}
+@keyframes blink{0%,50%{opacity:1}51%,100%{opacity:0}}
+
+/* MODE CARDS */
+.mode-title{font-size:18px;font-weight:700;color:var(--muted);letter-spacing:3px;text-transform:uppercase;margin-bottom:24px}
+.modes-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;width:min(900px,95vw);margin:0 auto 40px}
+
+.mode-card {
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:12px;padding:24px 20px;
+  cursor:pointer;
+  transition:all 0.25s;
+  position:relative;overflow:hidden;
+  text-align:center;
+}
+.mode-card::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,transparent 60%,rgba(255,255,255,0.03));
+  opacity:0;transition:opacity 0.3s;
+}
+.mode-card:hover{transform:translateY(-4px);}
+.mode-card:hover::before{opacity:1;}
+.mode-card.m1:hover{border-color:var(--green);box-shadow:0 8px 30px rgba(0,230,118,0.15)}
+.mode-card.m2:hover{border-color:var(--cyan);box-shadow:0 8px 30px rgba(24,255,255,0.12)}
+.mode-card.m3:hover{border-color:var(--amber);box-shadow:0 8px 30px rgba(255,171,0,0.12)}
+.mode-card.m4:hover{border-color:var(--red);box-shadow:0 8px 30px rgba(255,23,68,0.12)}
+.mode-card.m5:hover{border-color:var(--purple);box-shadow:0 8px 30px rgba(224,64,251,0.12)}
+
+.mode-icon{font-size:36px;display:block;margin-bottom:12px}
+.mode-name{font-size:16px;font-weight:700;color:#fff;margin-bottom:6px}
+.mode-desc{font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:12px}
+.mode-tag{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:10px;padding:3px 10px;border-radius:10px;letter-spacing:1px}
+.mode-card.m1 .mode-tag{background:rgba(0,230,118,0.1);color:var(--green);border:1px solid rgba(0,230,118,0.25)}
+.mode-card.m2 .mode-tag{background:rgba(24,255,255,0.08);color:var(--cyan);border:1px solid rgba(24,255,255,0.2)}
+.mode-card.m3 .mode-tag{background:rgba(255,171,0,0.1);color:var(--amber);border:1px solid rgba(255,171,0,0.25)}
+.mode-card.m4 .mode-tag{background:rgba(255,23,68,0.1);color:var(--red);border:1px solid rgba(255,23,68,0.25)}
+.mode-card.m5 .mode-tag{background:rgba(224,64,251,0.08);color:var(--purple);border:1px solid rgba(224,64,251,0.2)}
+
+.title-footer{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:2px}
+
+/* ══════════════════════════════════════════
+   GAME SCREEN (shared)
+══════════════════════════════════════════ */
+.game-topbar {
+  background:rgba(10,14,23,0.97);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--border);
+  padding:12px 24px;
+  display:flex;align-items:center;gap:16px;
+  position:sticky;top:0;z-index:100;
+}
+.gtb-back{
+  background:none;border:1px solid var(--border2);
+  color:var(--muted);padding:6px 14px;border-radius:6px;
+  font-family:'JetBrains Mono',monospace;font-size:11px;
+  cursor:pointer;transition:all 0.2s;letter-spacing:1px;
+}
+.gtb-back:hover{border-color:var(--text);color:var(--text)}
+.gtb-mode{font-size:13px;font-weight:700;color:#fff;letter-spacing:1px}
+.gtb-sep{width:1px;height:20px;background:var(--border);margin:0 4px}
+.gtb-score{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--green)}
+.gtb-streak{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--amber)}
+.gtb-level{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted)}
+.gtb-timer{
+  margin-left:auto;
+  font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700;
+  color:var(--cyan);min-width:50px;text-align:right;
+}
+.gtb-timer.warn{color:var(--amber)}
+.gtb-timer.danger{color:var(--red);animation:timerPulse 0.5s infinite}
+@keyframes timerPulse{0%,100%{opacity:1}50%{opacity:0.4}}
+
+.game-body{max-width:1000px;margin:0 auto;padding:30px 20px 80px}
+
+/* PROGRESS BAR */
+.prog-bar{height:3px;background:var(--border);margin:0;position:relative;overflow:hidden}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--green),var(--cyan));transition:width 0.5s;width:0%}
+
+/* ══════════════════════════════════════════
+   LOG DISPLAY
+══════════════════════════════════════════ */
+.log-window {
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:12px;
+  overflow:hidden;
+  margin-bottom:20px;
+  box-shadow:0 4px 30px rgba(0,0,0,0.4);
+}
+.lw-header {
+  background:var(--card);
+  padding:10px 16px;
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:10px;
+}
+.lw-dots{display:flex;gap:6px}
+.lw-dot{width:10px;height:10px;border-radius:50%}
+.lw-dot.r{background:#ff5f57}.lw-dot.y{background:#febc2e}.lw-dot.g{background:#28c840}
+.lw-title{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);margin-left:6px}
+.lw-badge{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:10px;padding:2px 8px;border-radius:4px}
+.lw-body {
+  padding:20px;
+  font-family:'JetBrains Mono',monospace;
+  font-size:12.5px;
+  line-height:2.2;
+  overflow-x:auto;
+}
+.log-line{display:block;white-space:pre;position:relative;border-radius:3px;padding:0 4px;margin:0 -4px;cursor:default;transition:background 0.15s}
+.log-line.selectable{cursor:pointer}
+.log-line.selectable:hover{background:rgba(255,255,255,0.04)}
+.log-line.selected{background:rgba(24,255,255,0.08)!important;outline:1px solid rgba(24,255,255,0.3)}
+.log-line.highlight-red{background:rgba(255,23,68,0.08)}
+.log-line.highlight-amber{background:rgba(255,171,0,0.06)}
+
+/* Syntax colors */
+.l-ts{color:#546e7a}.l-host{color:#78909c}.l-proc{color:var(--blue)}
+.l-ok{color:var(--green)}.l-fail{color:var(--red)}.l-warn{color:var(--amber)}
+.l-ip{color:#ce93d8}.l-user{color:var(--cyan)}.l-port{color:#80cbc4}
+.l-key{color:var(--cyan2)}.l-val{color:var(--amber2)}.l-path{color:#a5d6a7}
+.l-num{color:var(--blue)}.l-str{color:#ffab40}.l-event{color:#ef9a9a}
+.l-normal{color:var(--muted)}
+
+/* ══════════════════════════════════════════
+   QUESTION & ANSWERS
+══════════════════════════════════════════ */
+.question-box {
+  background:var(--card);
+  border:1px solid var(--border2);
+  border-radius:12px;
+  padding:22px 24px;
+  margin-bottom:20px;
+}
+.q-context {
+  font-family:'JetBrains Mono',monospace;
+  font-size:10px;letter-spacing:3px;
+  text-transform:uppercase;color:var(--cyan);
+  margin-bottom:10px;display:flex;align-items:center;gap:8px;
+}
+.q-scenario{font-size:14px;color:var(--muted);line-height:1.7;margin-bottom:16px}
+.q-text{font-size:18px;font-weight:700;color:#fff;line-height:1.4;margin-bottom:0}
+
+.hint-btn {
+  display:inline-flex;align-items:center;gap:6px;
+  background:rgba(255,171,0,0.08);border:1px solid rgba(255,171,0,0.2);
+  color:var(--amber);padding:6px 14px;border-radius:6px;
+  font-family:'JetBrains Mono',monospace;font-size:11px;
+  cursor:pointer;transition:all 0.2s;margin-top:14px;
+}
+.hint-btn:hover{background:rgba(255,171,0,0.15);border-color:var(--amber)}
+.hint-box{
+  background:rgba(255,171,0,0.06);
+  border:1px solid rgba(255,171,0,0.2);
+  border-radius:8px;padding:12px 16px;
+  margin-top:12px;display:none;
+  font-size:13px;color:#b8a060;line-height:1.7;
+}
+.hint-box.show{display:block}
+
+/* ANSWERS */
+.answers-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px}
+@media(max-width:600px){.answers-grid{grid-template-columns:1fr}}
+
+.answer-btn {
+  background:var(--card);
+  border:1px solid var(--border2);
+  border-radius:10px;padding:16px 18px;
+  cursor:pointer;text-align:left;
+  transition:all 0.2s;position:relative;
+  overflow:hidden;
+}
+.answer-btn::before{
+  content:'';position:absolute;left:0;top:0;bottom:0;width:3px;
+  background:var(--border);transition:background 0.2s;
+}
+.answer-btn:hover{background:rgba(255,255,255,0.03);border-color:var(--border);transform:translateX(2px)}
+.answer-btn:hover::before{background:var(--cyan)}
+.answer-btn.correct{background:rgba(0,230,118,0.08)!important;border-color:var(--green)!important;pointer-events:none}
+.answer-btn.correct::before{background:var(--green)!important}
+.answer-btn.wrong{background:rgba(255,23,68,0.08)!important;border-color:var(--red)!important;pointer-events:none}
+.answer-btn.wrong::before{background:var(--red)!important}
+.answer-btn.disabled{opacity:0.4;pointer-events:none}
+
+.ans-label{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);margin-bottom:6px;letter-spacing:1px}
+.ans-text{font-size:14px;font-weight:600;color:var(--text);line-height:1.4}
+.ans-icon{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:20px;display:none}
+.answer-btn.correct .ans-icon{display:block}
+.answer-btn.wrong .ans-icon{display:block}
+
+/* EXPLANATION */
+.explanation {
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:12px;padding:22px 24px;
+  margin-bottom:20px;display:none;
+  animation:slideIn 0.3s ease;
+}
+.explanation.show{display:block}
+@keyframes slideIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+.exp-header{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.exp-result{font-size:20px;font-weight:800;letter-spacing:1px}
+.exp-result.correct{color:var(--green)}
+.exp-result.wrong{color:var(--red)}
+.exp-points{font-family:'JetBrains Mono',monospace;font-size:13px;margin-left:auto}
+.exp-points.earned{color:var(--green)}
+.exp-points.zero{color:var(--muted)}
+
+.exp-section{margin-bottom:16px}
+.exp-label{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--cyan);margin-bottom:8px}
+.exp-text{font-size:14px;color:#8a9bb8;line-height:1.8}
+.exp-text strong{color:var(--text)}
+.exp-text code{font-family:'JetBrains Mono',monospace;font-size:11px;background:rgba(255,255,255,0.06);padding:2px 6px;border-radius:3px;color:var(--cyan2)}
+
+.exp-iocs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.exp-ioc{
+  font-family:'JetBrains Mono',monospace;font-size:11px;
+  background:rgba(255,23,68,0.08);border:1px solid rgba(255,23,68,0.2);
+  color:var(--red2);padding:3px 10px;border-radius:4px;
+}
+.exp-mitre{display:inline-flex;align-items:center;gap:6px;
+  background:rgba(68,138,255,0.1);border:1px solid rgba(68,138,255,0.25);
+  color:var(--blue);padding:4px 12px;border-radius:20px;
+  font-family:'JetBrains Mono',monospace;font-size:11px;margin-right:8px;margin-bottom:6px}
+
+.next-btn {
+  background:linear-gradient(135deg,var(--green),var(--cyan));
+  border:none;border-radius:10px;
+  color:#000;font-family:'Exo 2',sans-serif;
+  font-size:15px;font-weight:800;
+  padding:14px 32px;cursor:pointer;
+  transition:all 0.2s;letter-spacing:1px;
+  display:block;width:100%;margin-top:4px;
+  text-transform:uppercase;
+}
+.next-btn:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(0,230,118,0.3)}
+.next-btn:active{transform:translateY(0)}
+
+/* ══════════════════════════════════════════
+   MODE 3: TIMED HUNT
+══════════════════════════════════════════ */
+.hunt-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+@media(max-width:640px){.hunt-grid{grid-template-columns:1fr}}
+.hunt-check{
+  background:var(--card);border:1px solid var(--border2);
+  border-radius:8px;padding:12px 14px;
+  display:flex;align-items:center;gap:10px;
+  cursor:pointer;transition:all 0.2s;
+}
+.hunt-check:hover{border-color:var(--cyan);background:rgba(24,255,255,0.04)}
+.hunt-check.selected{border-color:var(--cyan);background:rgba(24,255,255,0.08)}
+.hunt-check.correct-sel{border-color:var(--green)!important;background:rgba(0,230,118,0.08)!important}
+.hunt-check.wrong-sel{border-color:var(--red)!important;background:rgba(255,23,68,0.08)!important}
+.hunt-check.missed{border-color:var(--amber)!important;background:rgba(255,171,0,0.06)!important;animation:pulseAmber 0.5s 3}
+@keyframes pulseAmber{0%,100%{opacity:1}50%{opacity:0.5}}
+.hc-box{
+  width:18px;height:18px;border-radius:3px;
+  border:1px solid var(--border2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;flex-shrink:0;transition:all 0.15s;
+}
+.hunt-check.selected .hc-box{background:var(--cyan);border-color:var(--cyan);color:#000}
+.hunt-check.correct-sel .hc-box{background:var(--green)!important;border-color:var(--green)!important;color:#000}
+.hunt-check.wrong-sel .hc-box{background:var(--red)!important;border-color:var(--red)!important;color:#fff}
+.hunt-check.missed .hc-box{background:var(--amber)!important;border-color:var(--amber)!important;color:#000}
+.hc-text{font-size:13px;color:var(--text)}
+
+.submit-hunt-btn{
+  background:var(--card);border:1px solid var(--border2);
+  color:var(--cyan);border-radius:10px;
+  font-family:'Exo 2',sans-serif;font-size:14px;font-weight:700;
+  padding:12px 28px;cursor:pointer;transition:all 0.2s;
+  letter-spacing:1px;text-transform:uppercase;
+  display:inline-block;margin-top:4px;
+}
+.submit-hunt-btn:hover{border-color:var(--cyan);background:rgba(24,255,255,0.06)}
+
+/* ══════════════════════════════════════════
+   MODE 4: TIMELINE BUILDER
+══════════════════════════════════════════ */
+.tl-events{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.tl-event-card{
+  background:var(--card);border:1px solid var(--border2);
+  border-radius:8px;padding:12px 16px;
+  display:flex;align-items:center;gap:12px;
+  cursor:grab;transition:all 0.2s;
+}
+.tl-event-card:active{cursor:grabbing}
+.tl-event-card.dragging{opacity:0.5;transform:scale(0.97)}
+.tl-event-card.over{border-color:var(--cyan);background:rgba(24,255,255,0.06)}
+.tl-event-num{
+  font-family:'JetBrains Mono',monospace;font-size:13px;
+  font-weight:700;width:28px;height:28px;border-radius:50%;
+  border:1px solid var(--border2);display:flex;align-items:center;
+  justify-content:center;flex-shrink:0;color:var(--muted);
+}
+.tl-event-log{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text);line-height:1.6}
+.tl-event-label{font-size:12px;color:var(--muted);margin-top:2px}
+.tl-drag-hint{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);margin-left:auto;flex-shrink:0}
+
+.tl-submit-btn{
+  background:var(--card);border:1px solid var(--border2);
+  color:var(--cyan);border-radius:10px;
+  font-family:'Exo 2',sans-serif;font-size:14px;font-weight:700;
+  padding:12px 28px;cursor:pointer;transition:all 0.2s;
+  letter-spacing:1px;text-transform:uppercase;margin-top:4px;
+}
+.tl-submit-btn:hover{border-color:var(--cyan);background:rgba(24,255,255,0.06)}
+
+/* ══════════════════════════════════════════
+   RESULTS SCREEN
+══════════════════════════════════════════ */
+#resultsScreen{
+  min-height:100vh;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;padding:40px 20px;text-align:center;
+}
+.result-grade{
+  font-size:clamp(60px,12vw,120px);font-weight:900;
+  line-height:1;margin-bottom:8px;
+  text-shadow:0 0 40px currentColor;
+}
+.result-grade.S{color:var(--green)}
+.result-grade.A{color:var(--cyan)}
+.result-grade.B{color:var(--amber)}
+.result-grade.C{color:var(--orange)}
+.result-grade.F{color:var(--red)}
+
+.result-title{font-size:24px;font-weight:700;color:#fff;margin-bottom:6px}
+.result-sub{font-size:14px;color:var(--muted);margin-bottom:40px}
+
+.result-stats{
+  display:flex;gap:24px;justify-content:center;flex-wrap:wrap;
+  margin-bottom:40px;
+}
+.rstat{
+  background:var(--panel);border:1px solid var(--border2);
+  border-radius:12px;padding:20px 28px;text-align:center;
+}
+.rstat-num{font-family:'JetBrains Mono',monospace;font-size:36px;font-weight:700;display:block;margin-bottom:4px}
+.rstat-lbl{font-size:12px;color:var(--muted);letter-spacing:1px;text-transform:uppercase}
+.rstat.score .rstat-num{color:var(--green)}
+.rstat.correct .rstat-num{color:var(--cyan)}
+.rstat.streak .rstat-num{color:var(--amber)}
+.rstat.time .rstat-num{color:var(--purple)}
+
+.result-achievements{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-bottom:36px}
+.achievement{
+  background:var(--panel);border:1px solid var(--border);
+  border-radius:20px;padding:8px 16px;
+  font-size:13px;color:var(--text);
+  display:flex;align-items:center;gap:6px;
+}
+.achievement span:first-child{font-size:16px}
+
+.result-btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.rbtn{
+  padding:14px 28px;border-radius:10px;font-family:'Exo 2',sans-serif;
+  font-size:14px;font-weight:700;cursor:pointer;transition:all 0.2s;
+  letter-spacing:1px;text-transform:uppercase;
+}
+.rbtn.primary{background:linear-gradient(135deg,var(--green),var(--cyan));color:#000;border:none}
+.rbtn.secondary{background:var(--panel);color:var(--text);border:1px solid var(--border2)}
+.rbtn:hover{transform:translateY(-2px)}
+
+/* ══════════════════════════════════════════
+   SCORE POPUP
+══════════════════════════════════════════ */
+.score-popup{
+  position:fixed;top:80px;right:20px;z-index:999;
+  font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:700;
+  pointer-events:none;opacity:0;
+  animation:scoreFloat 1.5s ease forwards;
+}
+@keyframes scoreFloat{
+  0%{opacity:0;transform:translateY(0)}
+  20%{opacity:1}
+  80%{opacity:1;transform:translateY(-40px)}
+  100%{opacity:0;transform:translateY(-60px)}
+}
+.score-popup.positive{color:var(--green)}
+.score-popup.negative{color:var(--red)}
+.score-popup.bonus{color:var(--amber)}
+
+/* ══════════════════════════════════════════
+   MISC / SHARED
+══════════════════════════════════════════ */
+.difficulty-stars{display:flex;gap:4px;align-items:center}
+.star{font-size:14px;opacity:0.3}
+.star.lit{opacity:1}
+
+.cat-badge{
+  font-family:'JetBrains Mono',monospace;font-size:10px;
+  padding:3px 10px;border-radius:4px;letter-spacing:1px;text-transform:uppercase;
+  display:inline-block;margin-right:8px;margin-bottom:4px;
+}
+.cat-linux{background:rgba(0,230,118,0.1);color:var(--green);border:1px solid rgba(0,230,118,0.25)}
+.cat-windows{background:rgba(68,138,255,0.1);color:var(--blue);border:1px solid rgba(68,138,255,0.25)}
+.cat-network{background:rgba(24,255,255,0.08);color:var(--cyan);border:1px solid rgba(24,255,255,0.2)}
+.cat-web{background:rgba(255,171,0,0.1);color:var(--amber);border:1px solid rgba(255,171,0,0.25)}
+.cat-cloud{background:rgba(224,64,251,0.08);color:var(--purple);border:1px solid rgba(224,64,251,0.2)}
+.cat-ad{background:rgba(255,109,0,0.1);color:var(--orange);border:1px solid rgba(255,109,0,0.25)}
+
+.q-number{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted)}
+.q-diff{margin-left:auto}
+
+/* Streak fire */
+.streak-display{font-size:13px;font-weight:700}
+.streak-display.hot{animation:fireFlicker 0.5s infinite alternate}
+@keyframes fireFlicker{0%{color:var(--amber)}100%{color:var(--orange)}}
+
+/* Buttons within game */
+.btn-sm{
+  background:var(--panel);border:1px solid var(--border2);
+  color:var(--muted);padding:7px 14px;border-radius:6px;
+  font-family:'JetBrains Mono',monospace;font-size:11px;
+  cursor:pointer;transition:all 0.15s;letter-spacing:1px;
+}
+.btn-sm:hover{color:var(--text);border-color:var(--text)}
+
+#gameScreen{display:none}
+#gameScreen.active{display:block}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════ TITLE SCREEN ══════════════════════ -->
+<div id="titleScreen" class="screen active">
+  <div class="title-badge">// SOC Analyst Training Simulator v2.0</div>
+
+  <div class="title-logo">
+    <span class="t1">LOG</span><span class="t2">HUNT</span><span class="t3">ER</span>
+  </div>
+  <div class="title-sub">Raw Log Analysis · Job Preparation · SOC Analyst</div>
+
+  <div class="title-terminal">
+    <div class="tt-bar">
+      <div class="tt-dot r"></div><div class="tt-dot y"></div><div class="tt-dot g"></div>
+      <span class="tt-label">soc-analyst@training-lab:~$</span>
+    </div>
+    <div class="tt-body">
+      <div class="tt-line l1"><span class="tt-green">▶</span> <span class="tt-muted">tail -100 /var/log/auth.log</span></div>
+      <div class="tt-line l2"><span class="tt-muted">Nov 03 14:22:31 srv01 sshd[1122]: </span><span class="tt-green">Accepted password</span><span class="tt-muted"> for </span><span class="tt-cyan">deploy</span><span class="tt-muted"> from </span><span class="tt-white">45.33.32.156</span></div>
+      <div class="tt-line l3"><span class="tt-amber">⚠ Unusual source IP detected — checking logs...</span></div>
+      <div class="tt-line l4"><span class="tt-green">▶</span> <span class="tt-muted">grep "45.33.32.156" auth.log | wc -l</span></div>
+      <div class="tt-line l5"><span class="tt-red">847</span><span class="tt-muted"> — brute force then successful login!</span></div>
+      <div class="tt-line l6"><span class="tt-red">🚨 INCIDENT CONFIRMED — Are you ready to investigate?</span></div>
+      <div class="tt-line l6"><span class="tt-green">▶</span> <span class="tt-cursor"></span></div>
+    </div>
+  </div>
+
+  <div class="mode-title">// SELECT TRAINING MODE</div>
+  <div class="modes-grid">
+    <div class="mode-card m1" onclick="startMode('identify')">
+      <span class="mode-icon">🎯</span>
+      <div class="mode-name">Attack Identifier</div>
+      <div class="mode-desc">Read raw logs and classify the attack type. Beginner-friendly with hints.</div>
+      <div class="mode-tag">BEGINNER FRIENDLY</div>
+    </div>
+    <div class="mode-card m2" onclick="startMode('spotit')">
+      <span class="mode-icon">🔍</span>
+      <div class="mode-name">Spot the Threat</div>
+      <div class="mode-desc">Given a mix of normal and malicious log lines — pick the suspicious ones.</div>
+      <div class="mode-tag">MULTI-SELECT</div>
+    </div>
+    <div class="mode-card m3" onclick="startMode('timeline')">
+      <span class="mode-icon">⏱️</span>
+      <div class="mode-name">Timeline Builder</div>
+      <div class="mode-desc">Drag and drop log events into the correct attack sequence order.</div>
+      <div class="mode-tag">DRAG & DROP</div>
+    </div>
+    <div class="mode-card m4" onclick="startMode('triage')">
+      <span class="mode-icon">🚨</span>
+      <div class="mode-name">Rapid Triage</div>
+      <div class="mode-desc">30-second timer per question. True/false on whether to escalate an alert.</div>
+      <div class="mode-tag">TIMED · FAST PACE</div>
+    </div>
+    <div class="mode-card m5" onclick="startMode('fieldex')">
+      <span class="mode-icon">🧩</span>
+      <div class="mode-name">Field Extractor</div>
+      <div class="mode-desc">Identify exactly which log field contains the attacker's evidence.</div>
+      <div class="mode-tag">PRECISION</div>
+    </div>
+  </div>
+
+  <div class="title-footer">// 5 MODES · 50+ QUESTIONS · REAL LOG EXAMPLES · JOB-READY TRAINING</div>
+</div>
+
+<!-- ══════════════════════ GAME SCREEN ══════════════════════ -->
+<div id="gameScreen">
+  <div class="prog-bar"><div class="prog-fill" id="progFill"></div></div>
+  <div class="game-topbar">
+    <button class="gtb-back" onclick="goHome()">← HOME</button>
+    <div class="gtb-sep"></div>
+    <div class="gtb-mode" id="modeName">Attack Identifier</div>
+    <div class="gtb-sep"></div>
+    <div class="gtb-score">⭐ <span id="scoreDisplay">0</span></div>
+    <div class="gtb-sep"></div>
+    <div class="gtb-streak streak-display" id="streakDisplay">🔥 0x</div>
+    <div class="gtb-sep"></div>
+    <div class="gtb-level" id="levelDisplay">Q 1/10</div>
+    <div class="gtb-timer" id="timerDisplay" style="display:none">30</div>
+  </div>
+
+  <div class="game-body" id="gameBody">
+    <!-- Dynamically rendered -->
+  </div>
+</div>
+
+<!-- ══════════════════════ RESULTS SCREEN ══════════════════════ -->
+<div id="resultsScreen" class="screen">
+  <div class="result-grade" id="resultGrade">S</div>
+  <div class="result-title" id="resultTitle">Outstanding Work!</div>
+  <div class="result-sub" id="resultSub">You're thinking like a real SOC analyst.</div>
+
+  <div class="result-stats">
+    <div class="rstat score"><span class="rstat-num" id="finalScore">0</span><span class="rstat-lbl">Score</span></div>
+    <div class="rstat correct"><span class="rstat-num" id="finalCorrect">0/0</span><span class="rstat-lbl">Correct</span></div>
+    <div class="rstat streak"><span class="rstat-num" id="finalStreak">0</span><span class="rstat-lbl">Best Streak</span></div>
+    <div class="rstat time"><span class="rstat-num" id="finalTime">0s</span><span class="rstat-lbl">Avg Time</span></div>
+  </div>
+
+  <div class="result-achievements" id="achievementsList"></div>
+
+  <div class="result-btns">
+    <button class="rbtn primary" onclick="startMode(currentMode)">▶ PLAY AGAIN</button>
+    <button class="rbtn secondary" onclick="goHome()">⌂ HOME</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+// QUESTION DATABASE — 50+ questions across modes
+// ═══════════════════════════════════════════════
+
+const QUESTIONS = {
+
+  // ── MODE: identify ── Classify the attack type
+  identify: [
+    {
+      id:'i1', diff:1, cat:'linux',
+      title:'Linux SSH Authentication Log',
+      file:'/var/log/auth.log',
+      scenario:'A monitoring alert fired on server web01. Review the following authentication log entries.',
+      log:[
+        {t:'Nov 03 14:20:01',host:'web01',proc:'sshd[1201]',msg:'Failed password for root from ',ip:'203.0.113.42',rest:' port 51234 ssh2',cls:'fail'},
+        {t:'Nov 03 14:20:02',host:'web01',proc:'sshd[1202]',msg:'Failed password for root from ',ip:'203.0.113.42',rest:' port 51290 ssh2',cls:'fail'},
+        {t:'Nov 03 14:20:02',host:'web01',proc:'sshd[1203]',msg:'Failed password for admin from ',ip:'203.0.113.42',rest:' port 51301 ssh2',cls:'fail'},
+        {t:'Nov 03 14:20:03',host:'web01',proc:'sshd[1204]',msg:'Failed password for ubuntu from ',ip:'203.0.113.42',rest:' port 51350 ssh2',cls:'fail'},
+        {t:'Nov 03 14:20:03',host:'web01',proc:'sshd[1205]',msg:'Failed password for deploy from ',ip:'203.0.113.42',rest:' port 51401 ssh2',cls:'fail'},
+        {t:'Nov 03 14:20:04',host:'web01',proc:'sshd[1206]',msg:'Accepted password for deploy from ',ip:'203.0.113.42',rest:' port 51401 ssh2',cls:'ok'},
+      ],
+      question:'What type of attack is this log showing?',
+      answers:[
+        {text:'SSH Brute Force Attack — automated password guessing against multiple usernames',correct:true,icon:'✓'},
+        {text:'SQL Injection — attacker exploiting a login form',correct:false,icon:'✗'},
+        {text:'Port Scan — mapping open services on the host',correct:false,icon:'✗'},
+        {text:'Credential Stuffing — using stolen username/password pairs',correct:false,icon:'✗'},
+      ],
+      hint:'Look at the pattern: many failed attempts from one IP, multiple usernames, then a success.',
+      explanation:{
+        verdict:'SSH BRUTE FORCE → SUCCESSFUL BREACH',
+        why:'One IP (<code>203.0.113.42</code>) tried multiple usernames (root, admin, ubuntu, deploy) rapidly — classic brute force. The final line shows <strong>Accepted password for deploy</strong> — the attacker got in.',
+        iocs:['203.0.113.42','Port 51401','User: deploy'],
+        mitre:['T1110.001 — Password Guessing','T1021.004 — SSH Remote Services'],
+        action:'Immediately: block 203.0.113.42 at firewall, disable password auth (use keys only), check what "deploy" did after login, review ALL servers for same IP.',
+        lesson:'The success after failures is the critical pivot point. Always check for "Accepted" from any IP with high failure counts.'
+      }
+    },
+    {
+      id:'i2', diff:1, cat:'web',
+      title:'Apache Web Server Access Log',
+      file:'/var/log/apache2/access.log',
+      scenario:'Your WAF triggered an alert on the public web server. Analyze these access log entries.',
+      log:[
+        {raw:"66.249.66.1 - - [03/Nov/2024] \"GET /index.html HTTP/1.1\" 200 2048 \"Mozilla/5.0\"",cls:'ok'},
+        {raw:"71.20.3.55  - - [03/Nov/2024] \"GET /about.html HTTP/1.1\" 200 1024 \"Chrome/118\"",cls:'ok'},
+        {raw:"185.220.101.1 - - [03/Nov/2024] \"GET /search?q=1'+OR+'1'='1 HTTP/1.1\" 500 512 \"sqlmap/1.7\"",cls:'fail'},
+        {raw:"185.220.101.1 - - [03/Nov/2024] \"GET /login?user=admin'-- HTTP/1.1\" 200 891 \"sqlmap/1.7\"",cls:'fail'},
+        {raw:"185.220.101.1 - - [03/Nov/2024] \"GET /products?id=1 UNION SELECT 1,2,table_name FROM information_schema.tables-- HTTP/1.1\" 200 4096 \"sqlmap/1.7\"",cls:'fail'},
+      ],
+      question:'What attack is being performed in this web log?',
+      answers:[
+        {text:'Cross-Site Scripting (XSS) — injecting scripts into web pages',correct:false,icon:'✗'},
+        {text:'SQL Injection — extracting database data through vulnerable parameters',correct:true,icon:'✓'},
+        {text:'Directory Traversal — accessing files outside the web root',correct:false,icon:'✗'},
+        {text:'Clickjacking — embedding pages in hidden iframes',correct:false,icon:'✗'},
+      ],
+      hint:"Look at the URI parameters: what characters are in the query strings? 'OR', 'UNION SELECT', '--' are SQL keywords.",
+      explanation:{
+        verdict:'SQL INJECTION ATTACK — DATABASE EXPOSED',
+        why:`The User-Agent <code>sqlmap/1.7</code> is an automated SQL injection tool. The attacker sent <code>1' OR '1'='1</code>, then a <code>UNION SELECT</code> query against <code>information_schema.tables</code> — extracting your database schema. The <strong>HTTP 200</strong> responses mean it's working.`,
+        iocs:['185.220.101.1','sqlmap/1.7 user-agent','UNION SELECT in URI'],
+        mitre:['T1190 — Exploit Public-Facing Application','T1213 — Data from Information Repositories'],
+        action:'Emergency: block 185.220.101.1, take app offline if possible, review what data was returned in those 200 responses (4096 bytes is suspicious), patch the vulnerable parameter.',
+        lesson:'Always check HTTP status codes on attack requests. A 500 = crashed (attack failed). A 200 = request processed = potential success.'
+      }
+    },
+    {
+      id:'i3', diff:2, cat:'windows',
+      title:'Windows Security Event Log',
+      file:'Microsoft-Windows-Security-Auditing',
+      scenario:'A domain controller is generating unusual Kerberos audit events. Investigate these entries.',
+      log:[
+        {raw:"EventID: 4769  Account Name: jsmith@CORP.LOCAL",cls:'warn'},
+        {raw:"         Service Name: MSSQLSvc/sqlserver.corp.local",cls:'warn'},
+        {raw:"         Ticket Options: 0x40810000",cls:'warn'},
+        {raw:"         Ticket Encryption Type: 0x17  [RC4-HMAC]",cls:'fail'},
+        {raw:"",cls:'ok'},
+        {raw:"EventID: 4769  Account Name: jsmith@CORP.LOCAL",cls:'warn'},
+        {raw:"         Service Name: HTTP/intranet.corp.local",cls:'warn'},
+        {raw:"         Ticket Encryption Type: 0x17  [RC4-HMAC]",cls:'fail'},
+        {raw:"",cls:'ok'},
+        {raw:"EventID: 4769  Account Name: jsmith@CORP.LOCAL",cls:'warn'},
+        {raw:"         Service Name: CIFS/fileserver.corp.local",cls:'warn'},
+        {raw:"         Ticket Encryption Type: 0x17  [RC4-HMAC]",cls:'fail'},
+      ],
+      question:'What credential attack technique is jsmith performing?',
+      answers:[
+        {text:'Pass-the-Hash — using an NTLM hash instead of a password',correct:false,icon:'✗'},
+        {text:'Golden Ticket — forged Kerberos TGT using KRBTGT hash',correct:false,icon:'✗'},
+        {text:'Kerberoasting — requesting service tickets to crack service account passwords offline',correct:true,icon:'✓'},
+        {text:'DCSync — replicating AD credentials from a domain controller',correct:false,icon:'✗'},
+      ],
+      hint:'RC4-HMAC (0x17) encryption is weak and crackable. One user requesting tickets for many services quickly is the giveaway.',
+      explanation:{
+        verdict:'KERBEROASTING ATTACK — SERVICE ACCOUNTS AT RISK',
+        why:`Account <code>jsmith</code> requested Kerberos service tickets for 3 different SPNs (SQL, HTTP, CIFS) using weak <strong>RC4-HMAC encryption (0x17)</strong>. Attackers request these tickets and take them offline to crack the service account passwords using hashcat. AES encryption (0x12/0x17) is resistant — RC4 is not.`,
+        iocs:['jsmith@CORP.LOCAL','EncryptType 0x17 (RC4)','Multiple SPN requests'],
+        mitre:['T1558.003 — Kerberoasting'],
+        action:'Reset all service account passwords to 30+ character random strings. Enable Protected Users group for service accounts. Alert on 4769 events with EncryptionType 0x17 in SIEM.',
+        lesson:'Legitimate users rarely request service tickets for many different SPNs in a short time. RC4 encryption requests from a regular user account = Kerberoasting signature.'
+      }
+    },
+    {
+      id:'i4', diff:2, cat:'network',
+      title:'Firewall Session Log',
+      file:'palo-alto-traffic.log',
+      scenario:'The network team noticed unusual internal traffic patterns. Review these firewall logs.',
+      log:[
+        {raw:"10:00:01 ALLOW  src=10.0.1.55 dst=10.0.1.60  sport=49201 dport=445  proto=TCP bytes=8492",cls:'warn'},
+        {raw:"10:00:01 ALLOW  src=10.0.1.55 dst=10.0.1.61  sport=49202 dport=445  proto=TCP bytes=8492",cls:'warn'},
+        {raw:"10:00:01 ALLOW  src=10.0.1.55 dst=10.0.1.62  sport=49203 dport=445  proto=TCP bytes=8492",cls:'warn'},
+        {raw:"10:00:02 ALLOW  src=10.0.1.55 dst=10.0.1.63  sport=49204 dport=445  proto=TCP bytes=8492",cls:'warn'},
+        {raw:"10:00:02 ALLOW  src=10.0.1.55 dst=10.0.1.64  sport=49205 dport=445  proto=TCP bytes=8492",cls:'warn'},
+        {raw:"10:00:02 ALLOW  src=10.0.1.55 dst=10.0.1.65  sport=49206 dport=445  proto=TCP bytes=8492",cls:'warn'},
+        {raw:"10:00:02 ALLOW  src=10.0.1.55 dst=10.0.1.66  sport=49207 dport=445  proto=TCP bytes=8492",cls:'fail'},
+      ],
+      question:'This firewall pattern indicates which threat?',
+      answers:[
+        {text:'DDoS attack — flooding a server with traffic',correct:false,icon:'✗'},
+        {text:'Data exfiltration — sending data to external servers',correct:false,icon:'✗'},
+        {text:'Lateral movement via SMB — spreading through the network on port 445',correct:true,icon:'✓'},
+        {text:'DNS tunneling — encoding data in DNS queries',correct:false,icon:'✗'},
+      ],
+      hint:'Port 445 is SMB (file sharing). One source hitting many destinations sequentially on the same port = spreading.',
+      explanation:{
+        verdict:'LATERAL MOVEMENT — POSSIBLE RANSOMWARE WORM',
+        why:`Source IP <code>10.0.1.55</code> is connecting to 7+ consecutive IPs (<code>.60</code> through <code>.66</code>) on port <strong>445 (SMB)</strong> simultaneously. All sessions transfer <strong>identical byte counts (8,492)</strong> — suggesting automated exploitation, not human activity. This is the signature of ransomware or worm propagation (e.g., WannaCry, NotPetya).`,
+        iocs:['10.0.1.55 (source)','Port 445 SMB','Identical byte counts','Sequential IPs'],
+        mitre:['T1021.002 — SMB/Windows Admin Shares','T1570 — Lateral Tool Transfer'],
+        action:'URGENT: Isolate 10.0.1.55 from the network immediately. Check if EternalBlue (MS17-010) is patched. Pull memory image from .55 before shutting down. Scan all reached hosts.',
+        lesson:'Identical byte counts across many connections is a ransomware worm signature. Human admins using SMB have varying transfer sizes.'
+      }
+    },
+    {
+      id:'i5', diff:2, cat:'windows',
+      title:'Sysmon Process Creation Event',
+      file:'Microsoft-Windows-Sysmon/Operational',
+      scenario:'Sysmon fired on a workstation. This is the process creation event that triggered.',
+      log:[
+        {raw:"EventID:     1  (Process Create)",cls:'warn'},
+        {raw:"UtcTime:     2024-11-03 14:22:31.004",cls:'ok'},
+        {raw:"ParentImage: C:\\Program Files\\Microsoft Office\\WINWORD.EXE",cls:'fail'},
+        {raw:"Image:       C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",cls:'fail'},
+        {raw:"CommandLine: powershell.exe -NoP -NonI -W Hidden -ep bypass -enc JABzAD0ATgBlAHcALQBP...",cls:'fail'},
+        {raw:"User:        CORP\\john.smith",cls:'warn'},
+        {raw:"Hashes:      MD5=7E83..., SHA256=AC94...",cls:'ok'},
+        {raw:"ParentPID:   4488",cls:'ok'},
+      ],
+      question:'What attack technique does this Sysmon event reveal?',
+      answers:[
+        {text:'Ransomware — encrypting files on the system',correct:false,icon:'✗'},
+        {text:'Malicious Office macro launching encoded PowerShell — malware execution via phishing document',correct:true,icon:'✓'},
+        {text:'Pass-the-Hash — lateral movement using credential theft',correct:false,icon:'✗'},
+        {text:'Keylogging — capturing user keystrokes',correct:false,icon:'✗'},
+      ],
+      hint:'Look at the parent process — what spawned PowerShell? And what flags do you see in the command line?',
+      explanation:{
+        verdict:'MACRO MALWARE — PHISHING DOCUMENT EXECUTED',
+        why:`<code>WINWORD.EXE</code> (Word) spawning <code>powershell.exe</code> is a major red flag — Word should never launch PowerShell. The flags tell the full story: <code>-NoP</code> (no profile), <code>-NonI</code> (non-interactive), <code>-W Hidden</code> (hidden window), <code>-ep bypass</code> (bypass execution policy), <code>-enc</code> (base64 encoded payload). This is a phishing email with a malicious macro.`,
+        iocs:['WINWORD.EXE parent','powershell.exe -enc','CORP\\john.smith','Hidden window flag'],
+        mitre:['T1566.001 — Spearphishing Attachment','T1059.001 — PowerShell','T1027 — Obfuscated Files'],
+        action:'Isolate workstation. Decode the base64: echo "JABzAD0A..." | base64 -d | iconv -f utf-16le. Find the original email attachment. Check network logs for outbound connections from this host.',
+        lesson:"-enc in PowerShell means the payload is base64 encoded to hide its contents. Always decode it — it reveals the C2 address or second-stage payload."
+      }
+    },
+    {
+      id:'i6', diff:3, cat:'cloud',
+      title:'AWS CloudTrail Log',
+      file:'aws-cloudtrail-logs.json',
+      scenario:'AWS GuardDuty fired a medium severity alert. Investigate these CloudTrail API calls.',
+      log:[
+        {raw:'{"eventTime":"2024-11-03T02:14:31Z","eventName":"ListBuckets","sourceIPAddress":"185.220.101.5"}',cls:'warn'},
+        {raw:'{"eventTime":"2024-11-03T02:14:45Z","eventName":"GetAccountSummary","sourceIPAddress":"185.220.101.5"}',cls:'warn'},
+        {raw:'{"eventTime":"2024-11-03T02:15:01Z","eventName":"ListUsers","sourceIPAddress":"185.220.101.5"}',cls:'warn'},
+        {raw:'{"eventTime":"2024-11-03T02:15:22Z","eventName":"CreateAccessKey","requestParameters":{"userName":"admin"},"sourceIPAddress":"185.220.101.5"}',cls:'fail'},
+        {raw:'{"eventTime":"2024-11-03T02:16:10Z","eventName":"GetSecretValue","requestParameters":{"secretId":"prod/db/password"},"sourceIPAddress":"185.220.101.5"}',cls:'fail'},
+        {raw:'{"eventTime":"2024-11-03T02:16:44Z","eventName":"GetObject","requestParameters":{"bucketName":"customer-data-prod"},"sourceIPAddress":"185.220.101.5"}',cls:'fail'},
+      ],
+      question:'What is the attacker doing across this CloudTrail sequence?',
+      answers:[
+        {text:'Misconfigured automation script running at 2am',correct:false,icon:'✗'},
+        {text:'Compromised AWS credentials used for recon → persistence → data exfiltration',correct:true,icon:'✓'},
+        {text:'Authorized penetration test on AWS infrastructure',correct:false,icon:'✗'},
+        {text:'AWS service outage causing repeated API retries',correct:false,icon:'✗'},
+      ],
+      hint:'Follow the sequence: what happens first (recon), then middle (persistence), then last (data theft)?',
+      explanation:{
+        verdict:'CLOUD BREACH — CREDENTIALS COMPROMISED',
+        why:`Classic cloud attack chain: (1) <strong>Recon</strong>: ListBuckets, GetAccountSummary, ListUsers — learning the environment. (2) <strong>Persistence</strong>: CreateAccessKey on "admin" — creating a backdoor API key even if the original creds are revoked. (3) <strong>Exfiltration</strong>: GetSecretValue (database password!) + GetObject (customer data). All from external IP <code>185.220.101.5</code> at 2:14am.`,
+        iocs:['185.220.101.5','2:14am timestamp','CreateAccessKey on admin','GetSecretValue prod/db/password'],
+        mitre:['T1078.004 — Cloud Accounts','T1098.001 — Additional Cloud Credentials','T1530 — Data from Cloud Storage'],
+        action:'IMMEDIATE: Revoke all keys for admin user, rotate prod/db/password, check what data was in GetObject responses, enable GuardDuty + CloudTrail in all regions, check for new IAM users created.',
+        lesson:'CreateAccessKey followed by data access = compromised credentials used to create persistence then steal data. The 2am timing confirms automation (attacker), not human admin.'
+      }
+    },
+    {
+      id:'i7', diff:2, cat:'linux',
+      title:'Linux Cron + Auth Log',
+      file:'/var/log/syslog + auth.log',
+      scenario:'A system admin noticed CPU spikes on a production server. Review these log entries.',
+      log:[
+        {raw:'Nov 03 13:00:01 prod01 CRON[8821]: (root) CMD (/tmp/.x/..systemd --daemon)',cls:'fail'},
+        {raw:'Nov 03 13:05:01 prod01 CRON[8901]: (root) CMD (/tmp/.x/..systemd --daemon)',cls:'fail'},
+        {raw:'Nov 03 13:10:01 prod01 CRON[8921]: (root) CMD (/tmp/.x/..daemon --daemon)',cls:'fail'},
+        {raw:'Nov 03 13:00:03 prod01 systemd[1]: Starting ..systemd...',cls:'warn'},
+        {raw:'Nov 03 13:00:05 prod01 kernel: ..systemd[8826]: segfault at...',cls:'warn'},
+        {raw:'Nov 03 13:01:11 prod01 sshd[9012]: Accepted publickey for root from 185.220.101.9',cls:'fail'},
+      ],
+      question:'What has the attacker established on this server?',
+      answers:[
+        {text:'A rootkit — hiding malicious processes from system tools',correct:false,icon:'✗'},
+        {text:'Persistence via cron job — malware relaunches every 5 minutes as root',correct:true,icon:'✓'},
+        {text:'A keylogger capturing user input',correct:false,icon:'✗'},
+        {text:'A web shell for remote command execution',correct:false,icon:'✗'},
+      ],
+      hint:'Look at the CRON lines. Where is the binary? What does it run? How often?',
+      explanation:{
+        verdict:'PERSISTENCE ESTABLISHED — CRON BACKDOOR',
+        why:`A cron job runs <code>/tmp/.x/..systemd</code> every 5 minutes as <strong>root</strong>. Red flags: (1) Files in <code>/tmp</code> — not a legitimate binary location. (2) Name mimics <code>systemd</code> to blend in. (3) Double-dot prefix to hide in directory listings. (4) Followed by SSH root login from external IP — attacker maintaining access.`,
+        iocs:['/tmp/.x/..systemd','Cron running as root','185.220.101.9 SSH login'],
+        mitre:['T1053.003 — Cron','T1036.005 — Match Legitimate Name or Location'],
+        action:'Kill the cron job (crontab -l -u root). Delete /tmp/.x/. Check for other hidden files (find / -name ".*" -type f 2>/dev/null). Block 185.220.101.9. Full server compromise assumed — rebuild recommended.',
+        lesson:'/tmp is world-writable — attackers love it. Legitimate system processes run from /usr/bin, /sbin, /usr/sbin — not /tmp. Always investigate cron jobs with unusual binary paths.'
+      }
+    },
+    {
+      id:'i8', diff:3, cat:'network',
+      title:'DNS Query Log',
+      file:'bind9-query.log / zeek dns.log',
+      scenario:'SIEM alerted on unusual DNS behavior from workstation 10.0.1.77. Review the DNS logs.',
+      log:[
+        {raw:'14:00:00.001 10.0.1.77 → aGVsbG8xMjM0NTY3ODk.exfil-domain.io  TXT  (reply: 200 bytes)',cls:'fail'},
+        {raw:'14:00:05.002 10.0.1.77 → d29ybGQxMjM0NTY3ODk.exfil-domain.io  TXT  (reply: 200 bytes)',cls:'fail'},
+        {raw:'14:00:10.001 10.0.1.77 → cmVhbHNlY3JldDEyMzQ.exfil-domain.io  TXT  (reply: 200 bytes)',cls:'fail'},
+        {raw:'14:00:15.003 10.0.1.77 → dGVzdGRhdGExMjM0NTY.exfil-domain.io  TXT  (reply: 200 bytes)',cls:'fail'},
+        {raw:'14:00:20.002 10.0.1.77 → c2Vuc2l0aXZlZGF0YTE.exfil-domain.io  TXT  (reply: 200 bytes)',cls:'fail'},
+        {raw:'[...repeating every 5 seconds — 487 queries in 40 minutes...]',cls:'warn'},
+      ],
+      question:'What attack technique is being used against the DNS logs?',
+      answers:[
+        {text:'DGA (Domain Generation Algorithm) — malware finding its C2 server',correct:false,icon:'✗'},
+        {text:'DNS tunneling — exfiltrating data encoded in subdomain strings',correct:true,icon:'✓'},
+        {text:'DNS amplification DDoS — abusing DNS for a flood attack',correct:false,icon:'✗'},
+        {text:'DNS cache poisoning — redirecting DNS responses',correct:false,icon:'✗'},
+      ],
+      hint:'Look closely at the subdomain part before the domain. Do those characters look random, or like encoded text?',
+      explanation:{
+        verdict:'DNS TUNNELING — DATA EXFILTRATION IN PROGRESS',
+        why:`The subdomains (<code>aGVsbG8xMjM0NTY3ODk</code>, <code>d29ybGQxMjM0NTY3ODk</code>...) are <strong>base64-encoded data</strong>. Decoded: "hello123456789", "world123456789", "realsecret1234"... The attacker is encoding sensitive data into DNS query subdomains, which are allowed through most firewalls. 487 queries in 40 minutes = active exfiltration.`,
+        iocs:['10.0.1.77','exfil-domain.io','Base64 subdomains','TXT record queries'],
+        mitre:['T1048.003 — Exfiltration Over DNS','T1071.004 — DNS Application Layer Protocol'],
+        action:'Block all DNS queries to exfil-domain.io. Isolate 10.0.1.77. Calculate data volume (487 × ~200 bytes = ~97KB exfiltrated). Decode ALL subdomains to understand what was stolen. Investigate how host was infected.',
+        lesson:'base64 in subdomains + high-frequency TXT queries + single destination domain = DNS tunneling. Calculate entropy of subdomain strings — human-readable domains score <3.0, encoded data scores >3.5.'
+      }
+    },
+    {
+      id:'i9', diff:1, cat:'web',
+      title:'Nginx Error + Access Log',
+      file:'/var/log/nginx/access.log',
+      scenario:'A junior analyst sees many 404s and escalated it to you. Confirm what is happening.',
+      log:[
+        {raw:'185.191.171.1 "GET /wp-admin/ HTTP/1.1" 404 "WPScan v3.8.24"',cls:'fail'},
+        {raw:'185.191.171.1 "GET /wp-login.php HTTP/1.1" 200 "WPScan v3.8.24"',cls:'warn'},
+        {raw:'185.191.171.1 "GET /xmlrpc.php HTTP/1.1" 200 "WPScan v3.8.24"',cls:'warn'},
+        {raw:'185.191.171.1 "GET /?author=1 HTTP/1.1" 301 "WPScan v3.8.24"',cls:'warn'},
+        {raw:'185.191.171.1 "GET /wp-json/wp/v2/users HTTP/1.1" 200 "WPScan v3.8.24"',cls:'fail'},
+        {raw:'185.191.171.1 "GET /.env HTTP/1.1" 200 "WPScan v3.8.24"',cls:'fail'},
+      ],
+      question:'What is the attacker doing and what is the most alarming line?',
+      answers:[
+        {text:'Port scanning — the 404s show blocked ports',correct:false,icon:'✗'},
+        {text:'WordPress reconnaissance scanning — the /.env file returning 200 is critical data exposure',correct:true,icon:'✓'},
+        {text:'DDoS attack — flooding the web server',correct:false,icon:'✗'},
+        {text:'XSS injection — inserting scripts into WordPress posts',correct:false,icon:'✗'},
+      ],
+      hint:"Look at the User-Agent string. What tool is it? And what does a 200 on /.env mean?",
+      explanation:{
+        verdict:'WORDPRESS RECON + SENSITIVE FILE EXPOSED',
+        why:`User-Agent <code>WPScan v3.8.24</code> is a WordPress vulnerability scanner. It found: (1) <code>wp-login.php</code> (200) — login page exposed. (2) <code>xmlrpc.php</code> (200) — brute force vector. (3) <code>/wp-json/wp/v2/users</code> (200) — username enumeration working. (4) <code>/.env</code> <strong>returning 200</strong> — your environment file (database passwords, API keys) is publicly readable!`,
+        iocs:['185.191.171.1','WPScan user-agent','/.env returning 200','wp-json users endpoint'],
+        mitre:['T1595.003 — Wordlist Scanning','T1083 — File and Directory Discovery'],
+        action:'URGENT: Move or deny access to /.env immediately (contains credentials). Disable xmlrpc.php. Block 185.191.171.1. Rotate ALL credentials in the .env file — assume they are compromised.',
+        lesson:'/.env files contain database passwords, API keys, and secrets. A 200 response on /.env is an instant critical severity incident. Always check what 200s are returned on unusual paths, not just the 404s.'
+      }
+    },
+    {
+      id:'i10', diff:3, cat:'ad',
+      title:'Active Directory Security Log',
+      file:'Security Event Log — Domain Controller',
+      scenario:'The SIEM triggered a priority-1 alert from the domain controller. Review these events.',
+      log:[
+        {raw:'EventID: 4662  Object: CN=CORP,DC=corp,DC=local',cls:'fail'},
+        {raw:'         AccessMask: 0x100  (DS-Replication-Get-Changes)',cls:'fail'},
+        {raw:'         Subject: CORP\\workstation15$  at 10.0.1.15',cls:'fail'},
+        {raw:'',cls:'ok'},
+        {raw:'EventID: 4662  Object: CN=CORP,DC=corp,DC=local',cls:'fail'},
+        {raw:'         AccessMask: 0x100  (DS-Replication-Get-Changes-All)',cls:'fail'},
+        {raw:'         Subject: CORP\\workstation15$  at 10.0.1.15',cls:'fail'},
+        {raw:'',cls:'ok'},
+        {raw:'Note: DC01 IP = 10.0.1.2  |  workstation15 IP = 10.0.1.15  |  NOT a DC',cls:'warn'},
+      ],
+      question:'What critical attack is occurring against the domain controller?',
+      answers:[
+        {text:'Pass-the-Ticket — using a stolen Kerberos ticket to authenticate',correct:false,icon:'✗'},
+        {text:'AS-REP Roasting — targeting accounts without Kerberos pre-auth',correct:false,icon:'✗'},
+        {text:'DCSync — a non-DC replicating AD credentials to steal all password hashes',correct:true,icon:'✓'},
+        {text:'LDAP injection — exploiting the AD LDAP interface',correct:false,icon:'✗'},
+      ],
+      hint:'EventID 4662 with DS-Replication-Get-Changes-All from a machine that is NOT a domain controller is the critical clue.',
+      explanation:{
+        verdict:'DCSYNC ATTACK — ALL PASSWORD HASHES AT RISK',
+        why:`<code>workstation15</code> (10.0.1.15) is a regular workstation, NOT a domain controller — yet it requested <strong>DS-Replication-Get-Changes-All</strong> permission on the domain. This is DCSync: using Mimikatz or Impacket's secretsdump to impersonate a DC and replicate ALL Active Directory password hashes, including KRBTGT (enabling Golden Tickets).`,
+        iocs:['workstation15$ (10.0.1.15)','DS-Replication-Get-Changes-All','Non-DC performing replication','EventID 4662'],
+        mitre:['T1003.006 — DCSync','T1550.003 — Pass the Ticket (subsequent)'],
+        action:'CRITICAL: Assume ALL domain passwords compromised. Isolate workstation15 immediately. Reset KRBTGT password TWICE (invalidates all Golden Tickets). Force password reset for all users. Review privilege assignments — how did workstation15 get replication rights?',
+        lesson:'DCSync from a non-DC = game over for the domain. After DCSync, the attacker has every hash and can create Golden Tickets that grant permanent domain admin access for 10 years.'
+      }
+    },
+  ],
+
+  // ── MODE: spotit ── Multi-select suspicious lines
+  spotit:[
+    {
+      id:'s1', diff:1, cat:'linux',
+      title:'Mixed Auth Log — Find ALL Suspicious Lines',
+      file:'/var/log/auth.log (15-minute window)',
+      scenario:'Review these mixed authentication log entries. Select all lines that indicate suspicious or malicious activity.',
+      lines:[
+        {text:'Nov 03 09:15:01 web01 sshd[1001]: Accepted publickey for ubuntu from 10.0.0.5 port 22',suspicious:false,reason:'Normal — internal IP, key-based auth'},
+        {text:'Nov 03 09:16:22 web01 sshd[1022]: Failed password for root from 203.0.113.42 port 51234',suspicious:true,reason:'ATTACK — external IP brute-forcing root'},
+        {text:'Nov 03 09:16:22 web01 sshd[1023]: Failed password for admin from 203.0.113.42 port 51290',suspicious:true,reason:'ATTACK — same source, different username'},
+        {text:'Nov 03 09:16:23 web01 sshd[1024]: Accepted password for deploy from 203.0.113.42 port 51301',suspicious:true,reason:'BREACH — brute force succeeded'},
+        {text:'Nov 03 09:17:00 web01 sudo[1100]: ubuntu : TTY=pts/0 ; USER=root ; COMMAND=/bin/systemctl status nginx',suspicious:false,reason:'Normal — legitimate admin command'},
+        {text:'Nov 03 09:17:45 web01 sudo[1101]: deploy : TTY=pts/1 ; USER=root ; COMMAND=/bin/bash',suspicious:true,reason:'SUSPICIOUS — attacker escalating to root shell'},
+        {text:'Nov 03 09:18:10 web01 useradd[1200]: new user: name=support4, uid=1005',suspicious:true,reason:'PERSISTENCE — attacker creating backdoor account'},
+        {text:'Nov 03 09:19:00 web01 sshd[1300]: Accepted publickey for ubuntu from 10.0.0.8 port 22',suspicious:false,reason:'Normal — internal key auth'},
+      ],
+      explanation:{
+        verdict:'BRUTE FORCE → BREACH → PRIVILEGE ESCALATION → PERSISTENCE',
+        why:'The attack chain: (1) Brute force from 203.0.113.42 → (2) "deploy" account compromised → (3) Attacker ran /bin/bash as root (full shell) → (4) Created backdoor user "support4". This is a complete compromise within 3 minutes.',
+        iocs:['203.0.113.42','deploy account','support4 user creation','/bin/bash as root'],
+        mitre:['T1110.001 — Brute Force','T1078 — Valid Accounts','T1136.001 — Local Account','T1548.003 — Sudo Abuse'],
+        lesson:'Always look at WHAT happens after a successful login. The chain of events post-auth often reveals the full attack scope.'
+      }
+    },
+    {
+      id:'s2', diff:2, cat:'web',
+      title:'Apache Access Log — Mixed Traffic',
+      file:'/var/log/apache2/access.log',
+      scenario:'Normal traffic is mixed with attack attempts. Identify ALL malicious requests.',
+      lines:[
+        {text:'66.249.66.1  "GET /index.html HTTP/1.1" 200 2048  "Googlebot/2.1"',suspicious:false,reason:'Normal — Google search crawler'},
+        {text:'192.168.1.5  "POST /api/login HTTP/1.1" 200 512  "Mozilla/5.0"',suspicious:false,reason:'Normal — internal login request'},
+        {text:'185.180.143.5 "GET /wp-admin/ HTTP/1.1" 404 "nikto/2.1.6"',suspicious:true,reason:'SCAN — Nikto vulnerability scanner'},
+        {text:'185.180.143.5 "GET /.git/config HTTP/1.1" 200 388  "nikto/2.1.6"',suspicious:true,reason:'CRITICAL — .git config exposed (contains creds)'},
+        {text:'203.0.113.10  "GET /products?id=1 HTTP/1.1" 200 4096  "Mozilla/5.0"',suspicious:false,reason:'Normal product page request'},
+        {text:"203.0.113.10  \"GET /products?id=1' AND 1=1-- HTTP/1.1\" 200 4096  \"Mozilla/5.0\"",suspicious:true,reason:'SQL injection — boolean-based test'},
+        {text:'10.0.1.3  "GET /admin/dashboard HTTP/1.1" 200  "Mozilla/5.0"',suspicious:false,reason:'Normal — internal admin access'},
+        {text:'91.108.4.55  "POST /upload.php HTTP/1.1" 200  "curl/7.68.0"',suspicious:true,reason:'SUSPICIOUS — external curl POST to upload script'},
+        {text:'91.108.4.55  "GET /uploads/shell.php?cmd=id HTTP/1.1" 200  "curl/7.68.0"',suspicious:true,reason:'RCE — webshell executing OS commands'},
+      ],
+      explanation:{
+        verdict:'TWO SIMULTANEOUS ATTACKS: SCANNER + WEBSHELL',
+        why:'185.180.143.5 running Nikto found an exposed .git/config (source code + credentials). Separately, 91.108.4.55 uploaded a PHP webshell (shell.php) and is now executing commands via ?cmd= — full remote code execution on your server.',
+        iocs:['185.180.143.5 (Nikto scanner)','/.git/config returning 200','91.108.4.55','shell.php','?cmd=id'],
+        mitre:['T1595.003 — Wordlist Scanning','T1505.003 — Web Shell','T1059 — Command Execution'],
+        lesson:'.git/config leaks your source code and potentially AWS keys or passwords. Search your webroot: find . -name ".git" -maxdepth 3 and block access in nginx/apache config.'
+      }
+    }
+  ],
+
+  // ── MODE: timeline ── Drag to order events
+  timeline:[
+    {
+      id:'t1', diff:2, cat:'windows',
+      title:'Phishing → Ransomware Attack Timeline',
+      scenario:'These log events are from a ransomware attack. Drag them into the correct chronological order (first event to last).',
+      question:'Arrange these attack events in the correct order they occurred:',
+      events:[
+        {id:'e1', label:'Sysmon EID 1 — powershell.exe spawned by WINWORD.EXE with -enc flag', tag:'Process Creation', correct_pos:1},
+        {id:'e2', label:'Sysmon EID 3 — powershell.exe connects to 185.220.101.5:443 (C2)', tag:'C2 Beacon', correct_pos:2},
+        {id:'e3', label:'Sysmon EID 11 — svchost32.exe written to %APPDATA%', tag:'File Drop', correct_pos:3},
+        {id:'e4', label:'Sysmon EID 13 — Run key set: HKCU\\..\\Run "Update" = svchost32.exe', tag:'Persistence', correct_pos:4},
+        {id:'e5', label:'Sysmon EID 11 — ransom_note.txt created in C:\\Users\\jsmith\\Desktop', tag:'Ransomware', correct_pos:5},
+      ],
+      explanation:{
+        verdict:'COMPLETE KILL CHAIN IDENTIFIED',
+        why:'Correct order: (1) Macro fires → PowerShell launched (initial access + execution). (2) PowerShell connects to C2 (command & control). (3) Second-stage payload (svchost32.exe) downloaded (tool transfer). (4) Run key set for persistence (survives reboot). (5) Ransomware deploys (impact). This follows the Cyber Kill Chain: Delivery→Exploitation→Installation→C2→Actions.',
+        mitre:['T1566.001 → T1059.001 → T1071.001 → T1547.001 → T1486'],
+        lesson:'The timeline is everything in incident response. Knowing the correct sequence tells you: when the breach started, what the attacker did, and what you need to hunt for on other systems.'
+      }
+    }
+  ],
+
+  // ── MODE: triage ── Escalate or not?
+  triage:[
+    {id:'tr1',diff:1,cat:'linux',
+      title:'Alert: Failed SSH Login',
+      log:[{raw:'Nov 03 14:22:31 web01 sshd[1122]: Failed password for root from 192.168.1.10 port 51234',cls:'warn'}],
+      question:'Single failed SSH login from 192.168.1.10 (internal IP). Should you escalate this?',
+      escalate:false,
+      reason:"A SINGLE failed login from an internal IP is normal — users mistype passwords. You'd escalate if there were 20+ attempts, external IP, or a success after failures. This doesn't meet the threshold.",
+      threshold:'Escalate SSH failures only if: count > 10 from same IP in 5 min, external IP, OR success after failures.'
+    },
+    {id:'tr2',diff:1,cat:'linux',
+      title:'Alert: 847 Failed SSH Logins',
+      log:[
+        {raw:'Nov 03 14:20:01–14:27:31 web01 sshd: [847 Failed password attempts for various users from 203.0.113.42]',cls:'fail'},
+        {raw:'Nov 03 14:27:35 web01 sshd[2201]: Accepted password for deploy from 203.0.113.42',cls:'fail'},
+      ],
+      question:'847 failed SSH attempts from 203.0.113.42 followed by successful login as "deploy". Escalate?',
+      escalate:true,
+      reason:"ESCALATE IMMEDIATELY. This is a confirmed brute force attack that succeeded. An attacker now has valid access to 'deploy' account. Every second counts — the attacker is actively on the system.",
+      threshold:'Escalate: external IP + high failure count + SUCCESSFUL LOGIN = confirmed breach.'
+    },
+    {id:'tr3',diff:2,cat:'windows',
+      title:'Alert: Admin Account Created',
+      log:[{raw:'EventID: 4720 — Account Name: support4 created by: administrator at 03:15 AM',cls:'warn'}],
+      question:'A new admin account "support4" was created by administrator at 3:15 AM. Escalate?',
+      escalate:true,
+      reason:"ESCALATE. Account creation at 3:15 AM by administrator is highly suspicious. Legitimate IT changes are rarely done at 3am without a change ticket. This is a classic attacker persistence technique — creating a backdoor account.",
+      threshold:'Escalate: account creation outside business hours, no matching change ticket, created by high-privilege account.'
+    },
+    {id:'tr4',diff:1,cat:'web',
+      title:'Alert: 404 Spike',
+      log:[{raw:'[Last 5 min] 66.249.66.1: 234 requests → 99% 404 responses to /robots.txt,/sitemap.xml,/feed,/wp-json...',cls:'warn'}],
+      question:'Googlebot is generating 234 requests with mostly 404s in 5 minutes. Escalate?',
+      escalate:false,
+      reason:"No escalation needed. Googlebot crawling and hitting 404s is completely normal web behavior. The User-Agent is legitimate Googlebot. If it were a security scanner user-agent (nikto, sqlmap, wpscan) or if the URLs contained payloads, you'd escalate.",
+      threshold:"Don't escalate: verified crawler user-agents on normal URLs. DO escalate: scanner UAs, attack payloads in URLs, POST requests to sensitive paths."
+    },
+    {id:'tr5',diff:2,cat:'network',
+      title:'Alert: Outbound Port 4444',
+      log:[{raw:'ALLOW src=10.0.1.88 dst=185.220.101.5 dport=4444 proto=TCP bytes=0 — new connection',cls:'fail'}],
+      question:'Workstation 10.0.1.88 opened an outbound TCP connection to 185.220.101.5 on port 4444. Escalate?',
+      escalate:true,
+      reason:"ESCALATE. Port 4444 is Metasploit's default reverse shell port. An internal workstation connecting to an external IP on port 4444 almost certainly indicates a successful exploit with a Meterpreter or similar reverse shell C2 connection. Investigate 10.0.1.88 immediately.",
+      threshold:'Always escalate: outbound connections to well-known C2/exploit framework ports (4444, 8888, 1234, 31337) from workstations.'
+    },
+    {id:'tr6',diff:2,cat:'windows',
+      title:'Alert: PowerShell Execution Policy Bypass',
+      log:[{raw:'EventID 4688: powershell.exe -ExecutionPolicy Bypass -File C:\\Users\\temp\\update.ps1',cls:'warn'}],
+      question:'PowerShell running with ExecutionPolicy Bypass on a standard user workstation. Escalate?',
+      escalate:true,
+      reason:"ESCALATE. -ExecutionPolicy Bypass is used to run unsigned/untrusted PowerShell scripts. While admins legitimately use this, a standard workstation running it is suspicious. Combined with a script in C:\\Users\\temp (writable location), this needs investigation. Check the script contents.",
+      threshold:'Escalate: ExecutionPolicy bypass on non-admin systems, scripts in temp/downloads/appdata locations, hidden window flags.'
+    },
+    {id:'tr7',diff:1,cat:'network',
+      title:'Alert: Unusual DNS Query Volume',
+      log:[
+        {raw:'10.0.1.77: 487 DNS TXT queries to *.exfil-domain.io in 40 minutes',cls:'fail'},
+        {raw:'All subdomains contain long base64-like strings (40+ chars)',cls:'fail'},
+      ],
+      question:'A workstation making 487 DNS queries with base64-looking subdomains to one external domain. Escalate?',
+      escalate:true,
+      reason:"ESCALATE IMMEDIATELY. This is textbook DNS tunneling. 487 queries with base64 subdomains to a single external domain in 40 minutes = active data exfiltration. Isolate 10.0.1.77, block exfil-domain.io at DNS firewall, calculate what data volume was exfiltrated.",
+      threshold:'Escalate: high-frequency DNS to single domain + base64/encoded subdomains + TXT record queries = DNS tunneling.'
+    },
+    {id:'tr8',diff:3,cat:'cloud',
+      title:'Alert: AWS CreateAccessKey at 2am',
+      log:[{raw:'{"eventName":"CreateAccessKey","userIdentity":{"userName":"admin"},"sourceIPAddress":"185.220.101.5","eventTime":"2024-11-03T02:15:22Z"}',cls:'fail'}],
+      question:'AWS admin user created a new access key at 2am from IP 185.220.101.5. Escalate?',
+      escalate:true,
+      reason:"ESCALATE CRITICAL. A new access key created by admin at 2am from a non-corporate IP is a strong indicator of compromised credentials. Attacker is establishing persistence (new key = maintains access even if original credentials are rotated). Revoke immediately.",
+      threshold:'Escalate: credential creation outside business hours, external IP, sensitive IAM actions (CreateAccessKey, AttachPolicy, CreateUser).'
+    }
+  ],
+
+  // ── MODE: fieldex ── Identify the specific field
+  fieldex:[
+    {
+      id:'f1', diff:1, cat:'linux',
+      title:'Extract the Attacker\'s IP',
+      file:'/var/log/auth.log',
+      log:[{raw:'Nov 03 14:22:31 web01 sshd[1122]: Failed password for root from 203.0.113.42 port 51234 ssh2',cls:'fail'}],
+      question:'In this syslog entry, which value is the ATTACKER\'S IP ADDRESS?',
+      field_options:['Nov 03 14:22:31','web01','sshd[1122]','203.0.113.42','51234','root'],
+      correct_field:'203.0.113.42',
+      explanation:{
+        why:'Syslog format: timestamp → hostname → process[pid]: message. In SSH logs "from [IP] port [PORT]" identifies the connecting client. 203.0.113.42 is the attacker\'s source IP. Always note this for firewall blocking and threat intel lookup.',
+        lesson:'The "from" keyword in sshd logs always precedes the client IP. The port after it is the ephemeral source port (changes each connection, less useful than the IP).'
+      }
+    },
+    {
+      id:'f2', diff:1, cat:'web',
+      title:'Identify the Malicious Payload',
+      file:'Apache access.log',
+      log:[{raw:"185.220.101.1 - - [03/Nov/2024] \"GET /search?q=1' OR '1'='1 HTTP/1.1\" 500 512",cls:'fail'}],
+      question:'Which part of this log entry contains the SQL injection payload?',
+      field_options:['185.220.101.1','GET',"/search?q=1' OR '1'='1",'HTTP/1.1','500','512'],
+      correct_field:"/search?q=1' OR '1'='1",
+      explanation:{
+        why:"The URI /search?q=1' OR '1'='1 contains the SQL injection. The ' closes the string, OR '1'='1 is always true (bypasses WHERE clauses). This is a classic boolean-based SQLi test. The 500 response means the server crashed on the malformed SQL — the app is vulnerable.",
+        lesson:"Always examine the full URI in web logs. Attack payloads hide in query parameters (?param=payload), paths (/../etc/passwd), and HTTP headers (User-Agent: sqlmap)."
+      }
+    },
+    {
+      id:'f3', diff:2, cat:'windows',
+      title:'Spot the Obfuscated Command',
+      file:'Sysmon EventID 1',
+      log:[{raw:'ParentImage: C:\\Windows\\System32\\cmd.exe | Image: powershell.exe | CommandLine: powershell -W hidden -NoP -ep bypass -enc JABzAD0ATgBlAHc...',cls:'fail'}],
+      question:'Which specific flag in the CommandLine field is the biggest red flag for hidden malicious execution?',
+      field_options:['-W hidden','-NoP','-ep bypass','-enc JABzAD0ATgBlAHc...','powershell','cmd.exe'],
+      correct_field:'-enc JABzAD0ATgBlAHc...',
+      explanation:{
+        why:"-enc (EncodedCommand) is the most critical flag — it means the actual command is base64-encoded to HIDE its contents from simple log inspection. While -W hidden hides the window and -ep bypass disables security, -enc specifically defeats plain-text log searching. Always decode -enc values.",
+        lesson:"Decode with: python3 -c \"import base64,sys; print(base64.b64decode(sys.argv[1]).decode('utf-16-le'))\" 'JABzAD0ATgBlAHc...'. You'll find the C2 URL or second-stage command."
+      }
+    },
+    {
+      id:'f4', diff:2, cat:'windows',
+      title:'Find the Kerberoasting Evidence',
+      file:'Windows Security EventID 4769',
+      log:[{raw:'EventID: 4769 | Account: jsmith@CORP | ServiceName: MSSQLSvc/sqlserver.corp.local | TicketEncryptionType: 0x17 | TicketOptions: 0x40810000',cls:'fail'}],
+      question:'Which field VALUE is the smoking gun for a Kerberoasting attack?',
+      field_options:['EventID: 4769','jsmith@CORP','MSSQLSvc/sqlserver.corp.local','0x17','0x40810000','CORP'],
+      correct_field:'0x17',
+      explanation:{
+        why:'Encryption type 0x17 = RC4-HMAC. This is the Kerberoasting indicator. Attackers specifically request tickets with RC4 because it is crackable offline with tools like Hashcat. Legitimate modern Kerberos uses AES256 (0x12/0x18). Any 4769 event with EncryptionType 0x17 from a non-service account = Kerberoasting.',
+        lesson:'Alert on: EventID 4769 AND TicketEncryptionType = 0x17 AND requesting account is NOT a machine account (no $ suffix). This is your Kerberoasting detection rule.'
+      }
+    },
+    {
+      id:'f5', diff:3, cat:'cloud',
+      title:'Find the Persistence Mechanism',
+      file:'AWS CloudTrail',
+      log:[{raw:'{"eventName":"CreateAccessKey","userIdentity":{"type":"IAMUser","userName":"admin"},"requestParameters":{"userName":"admin"},"sourceIPAddress":"185.220.101.5","eventTime":"2024-11-03T02:15:22Z","userAgent":"python-requests/2.28"}',cls:'fail'}],
+      question:'Which field reveals the attacker\'s PERSISTENCE technique?',
+      field_options:['eventName: CreateAccessKey','userName: admin','sourceIPAddress: 185.220.101.5','eventTime: 02:15:22','userAgent: python-requests','requestParameters: admin'],
+      correct_field:'eventName: CreateAccessKey',
+      explanation:{
+        why:'CreateAccessKey is the persistence mechanism. By creating a new access key for the admin account, the attacker ensures continued access even if the original compromised credentials are rotated. The new key will work until explicitly revoked. The python-requests user-agent suggests an automated script, and the 2am timing confirms this was not a legitimate admin.',
+        lesson:'In AWS, persistence = CreateAccessKey, CreateUser, AttachUserPolicy, PutUserPolicy. Monitor all IAM write actions outside business hours or from unexpected IPs.'
+      }
+    }
+  ]
+};
+
+// ═══════════════════════════════════════════════
+// GAME STATE
+// ═══════════════════════════════════════════════
+let state = {
+  mode: null, questions: [], idx: 0,
+  score: 0, correct: 0, total: 0,
+  streak: 0, bestStreak: 0,
+  hintUsed: false, timerInterval: null,
+  timeLeft: 30, answered: false,
+  startTime: 0, timings: [],
+  dragging: null
+};
+let currentMode = null;
+
+// ═══════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════
+function goHome(){
+  clearInterval(state.timerInterval);
+  document.getElementById('titleScreen').classList.add('active');
+  document.getElementById('gameScreen').style.display='none';
+  document.getElementById('resultsScreen').classList.remove('active');
+}
+
+function startMode(mode){
+  currentMode = mode;
+  const qs = QUESTIONS[mode];
+  if(!qs||!qs.length){alert('Mode coming soon!');return;}
+  state = {
+    mode, questions:[...qs].sort(()=>Math.random()-0.5).slice(0,Math.min(qs.length,10)),
+    idx:0, score:0, correct:0, total:0,
+    streak:0, bestStreak:0, hintUsed:false,
+    timerInterval:null, timeLeft:30, answered:false,
+    startTime:Date.now(), timings:[], dragging:null
+  };
+  const modeNames = {
+    identify:'Attack Identifier',spotit:'Spot the Threat',
+    timeline:'Timeline Builder',triage:'Rapid Triage',fieldex:'Field Extractor'
+  };
+  document.getElementById('modeName').textContent = modeNames[mode]||mode;
+  document.getElementById('titleScreen').classList.remove('active');
+  document.getElementById('resultsScreen').classList.remove('active');
+  document.getElementById('gameScreen').style.display='block';
+  document.getElementById('timerDisplay').style.display = mode==='triage'?'block':'none';
+  renderQuestion();
+}
+
+// ═══════════════════════════════════════════════
+// RENDER QUESTION
+// ═══════════════════════════════════════════════
+function renderQuestion(){
+  const q = state.questions[state.idx];
+  state.answered = false;
+  state.hintUsed = false;
+  updateTopBar();
+
+  const body = document.getElementById('gameBody');
+  body.innerHTML = '';
+
+  if(!q){showResults();return;}
+
+  const pct = (state.idx/state.questions.length)*100;
+  document.getElementById('progFill').style.width = pct+'%';
+
+  if(state.mode==='identify')    renderIdentify(q, body);
+  else if(state.mode==='spotit') renderSpotIt(q, body);
+  else if(state.mode==='timeline') renderTimeline(q, body);
+  else if(state.mode==='triage') renderTriage(q, body);
+  else if(state.mode==='fieldex') renderFieldEx(q, body);
+
+  if(state.mode==='triage') startTimer();
+  body.scrollTop=0;window.scrollTo(0,0);
+}
+
+// ── IDENTIFY mode ──
+function renderIdentify(q, body){
+  body.innerHTML = `
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap">
+      <span class="cat-badge cat-${q.cat}">${q.cat.toUpperCase()}</span>
+      <span class="q-number">Question ${state.idx+1} of ${state.questions.length}</span>
+      <span class="q-diff" style="margin-left:auto">${diffStars(q.diff)}</span>
+    </div>
+    ${renderLogWindow(q)}
+    <div class="question-box">
+      <div class="q-context">🎯 Identify the Attack</div>
+      <div class="q-scenario">${q.scenario}</div>
+      <div class="q-text">${q.question}</div>
+      ${q.hint?`<button class="hint-btn" onclick="showHint(this)">💡 Show Hint (-50 pts)</button>
+      <div class="hint-box">${q.hint}</div>`:''}
+    </div>
+    <div class="answers-grid" id="answersGrid">
+      ${q.answers.map((a,i)=>`
+        <button class="answer-btn" onclick="checkAnswer(this,${a.correct},${i})">
+          <div class="ans-label">OPTION ${String.fromCharCode(65+i)}</div>
+          <div class="ans-text">${a.text}</div>
+          <div class="ans-icon">${a.correct?'✅':'❌'}</div>
+        </button>`).join('')}
+    </div>
+    <div class="explanation" id="explanation"></div>
+  `;
+}
+
+// ── SPOT IT mode ──
+function renderSpotIt(q, body){
+  const shuffled = [...q.lines].sort(()=>Math.random()-0.5);
+  body.innerHTML = `
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap">
+      <span class="cat-badge cat-${q.cat}">${q.cat.toUpperCase()}</span>
+      <span class="q-number">Question ${state.idx+1} of ${state.questions.length}</span>
+      <span class="q-diff" style="margin-left:auto">${diffStars(q.diff)}</span>
+    </div>
+    <div class="log-window">
+      <div class="lw-header">
+        <div class="lw-dots"><div class="lw-dot r"></div><div class="lw-dot y"></div><div class="lw-dot g"></div></div>
+        <div class="lw-title">${q.file}</div>
+        <div class="lw-badge" style="background:rgba(24,255,255,0.1);color:var(--cyan);font-family:'JetBrains Mono',monospace;font-size:10px;padding:3px 10px;border-radius:4px">MULTI-SELECT</div>
+      </div>
+      <div class="lw-body">
+        ${shuffled.map((l,i)=>`<span class="log-line selectable" data-idx="${i}" data-suspicious="${l.suspicious}" data-reason="${encodeURIComponent(l.reason)}" onclick="toggleSpotLine(this)" style="display:block">${escHtml(l.text)}</span>`).join('')}
+      </div>
+    </div>
+    <div class="question-box">
+      <div class="q-context">🔍 Select ALL Suspicious Lines</div>
+      <div class="q-scenario">${q.scenario}</div>
+      <div class="q-text">Click on every log line you think is suspicious or malicious. Then click Submit.</div>
+    </div>
+    <button class="submit-hunt-btn" onclick="submitSpotIt('${q.id}')">SUBMIT ANALYSIS →</button>
+    <div class="explanation" id="explanation"></div>
+  `;
+}
+
+function toggleSpotLine(el){
+  if(state.answered)return;
+  el.classList.toggle('selected');
+}
+
+function submitSpotIt(qid){
+  if(state.answered)return;
+  state.answered=true;
+  const lines = document.querySelectorAll('.log-line.selectable');
+  let tp=0,fp=0,fn=0;
+  lines.forEach(l=>{
+    const sus = l.dataset.suspicious==='true';
+    const sel = l.classList.contains('selected');
+    if(sus&&sel){tp++;l.classList.add('correct-sel')}
+    else if(!sus&&sel){fp++;l.classList.add('wrong-sel')}
+    else if(sus&&!sel){fn++;l.classList.add('missed')}
+  });
+  const suspicious_count = [...lines].filter(l=>l.dataset.suspicious==='true').length;
+  const pts = tp>0&&fp===0&&fn===0?150:tp>0?Math.max(0,100-fp*20-fn*20):0;
+  updateScore(pts, tp===suspicious_count&&fp===0);
+  const q = state.questions[state.idx];
+  showExplanation(q, tp===suspicious_count&&fp===0, pts, `Found ${tp}/${suspicious_count} threats. ${fp} false positives. ${fn} missed.`);
+}
+
+// ── TIMELINE mode ──
+function renderTimeline(q, body){
+  const shuffled = [...q.events].sort(()=>Math.random()-0.5);
+  let evts = [...shuffled];
+  body.innerHTML = `
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap">
+      <span class="cat-badge cat-${q.cat}">${q.cat.toUpperCase()}</span>
+      <span class="q-number">Question ${state.idx+1} of ${state.questions.length}</span>
+      <span class="q-diff" style="margin-left:auto">${diffStars(q.diff)}</span>
+    </div>
+    <div class="question-box">
+      <div class="q-context">⏱️ Build the Attack Timeline</div>
+      <div class="q-scenario">${q.scenario}</div>
+      <div class="q-text">${q.question}</div>
+      <div style="margin-top:10px;font-size:12px;color:var(--muted);font-family:'JetBrains Mono',monospace">💡 Drag and drop the events below into the correct order</div>
+    </div>
+    <div class="tl-events" id="tlEvents">
+      ${evts.map((e,i)=>`
+        <div class="tl-event-card" draggable="true" data-id="${e.id}" data-correct="${e.correct_pos}"
+          ondragstart="tlDragStart(this)" ondragover="tlDragOver(event,this)" ondrop="tlDrop(event)" ondragleave="this.classList.remove('over')">
+          <div class="tl-event-num">${i+1}</div>
+          <div>
+            <div class="tl-event-log">${e.label}</div>
+            <div class="tl-event-label">${e.tag}</div>
+          </div>
+          <div class="tl-drag-hint">⠿ drag</div>
+        </div>`).join('')}
+    </div>
+    <button class="tl-submit-btn" onclick="submitTimeline()">CHECK ORDER →</button>
+    <div class="explanation" id="explanation"></div>
+  `;
+}
+
+function tlDragStart(el){ state.dragging=el; el.classList.add('dragging'); }
+function tlDragOver(e,el){ e.preventDefault(); el.classList.add('over'); }
+function tlDrop(e){
+  e.preventDefault();
+  const over = e.currentTarget;
+  over.classList.remove('over');
+  if(state.dragging&&over&&state.dragging!==over){
+    const container = document.getElementById('tlEvents');
+    const nodes = [...container.children];
+    const dragIdx = nodes.indexOf(state.dragging);
+    const overIdx = nodes.indexOf(over);
+    if(dragIdx<overIdx) container.insertBefore(state.dragging,over.nextSibling);
+    else container.insertBefore(state.dragging,over);
+    // Renumber
+    [...container.children].forEach((c,i)=>c.querySelector('.tl-event-num').textContent=i+1);
+  }
+  if(state.dragging) state.dragging.classList.remove('dragging');
+  state.dragging=null;
+}
+
+function submitTimeline(){
+  if(state.answered)return;
+  state.answered=true;
+  const container=document.getElementById('tlEvents');
+  const nodes=[...container.children];
+  let correct=0;
+  nodes.forEach((n,i)=>{
+    const expected=parseInt(n.dataset.correct);
+    if(i+1===expected){correct++;n.style.borderColor='var(--green)';n.style.background='rgba(0,230,118,0.06)'}
+    else{n.style.borderColor='var(--red)';n.style.background='rgba(255,23,68,0.06)'}
+  });
+  const perfect=correct===nodes.length;
+  const pts=perfect?200:Math.round((correct/nodes.length)*120);
+  updateScore(pts,perfect);
+  const q=state.questions[state.idx];
+  showExplanation(q,perfect,pts,`${correct}/${nodes.length} events in correct position.`);
+}
+
+// ── TRIAGE mode ──
+function renderTriage(q, body){
+  body.innerHTML = `
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap">
+      <span class="cat-badge cat-${q.cat}">${q.cat.toUpperCase()}</span>
+      <span class="q-number">Question ${state.idx+1} of ${state.questions.length}</span>
+      <span class="q-diff" style="margin-left:auto">${diffStars(q.diff)}</span>
+    </div>
+    ${renderLogWindow(q)}
+    <div class="question-box">
+      <div class="q-context">🚨 Rapid Triage Decision</div>
+      <div class="q-text">${q.question}</div>
+      <div style="margin-top:8px;font-size:12px;color:var(--muted);font-family:'JetBrains Mono',monospace">Threshold: ${q.threshold}</div>
+    </div>
+    <div class="answers-grid">
+      <button class="answer-btn" style="border-color:var(--red)" onclick="checkTriage(this,true,${q.escalate})">
+        <div class="ans-label">OPTION A</div>
+        <div class="ans-text" style="color:var(--red);font-size:16px;font-weight:800">🚨 YES — ESCALATE NOW</div>
+        <div class="ans-icon">✅</div>
+      </button>
+      <button class="answer-btn" style="border-color:var(--green)" onclick="checkTriage(this,false,${q.escalate})">
+        <div class="ans-label">OPTION B</div>
+        <div class="ans-text" style="color:var(--green);font-size:16px;font-weight:800">✅ NO — MONITOR ONLY</div>
+        <div class="ans-icon">✅</div>
+      </button>
+    </div>
+    <div class="explanation" id="explanation"></div>
+  `;
+}
+
+function checkTriage(btn, userEscalate, shouldEscalate){
+  if(state.answered)return;
+  clearInterval(state.timerInterval);
+  state.answered=true;
+  const correct = userEscalate===shouldEscalate;
+  const timeBonus = Math.max(0, state.timeLeft-10)*3;
+  const pts = correct?(100+timeBonus):0;
+  btn.classList.add(correct?'correct':'wrong');
+  document.querySelectorAll('.answer-btn').forEach(b=>{if(b!==btn)b.classList.add('disabled')});
+  updateScore(pts, correct);
+  const q=state.questions[state.idx];
+  const expDiv=document.getElementById('explanation');
+  expDiv.classList.add('show');
+  expDiv.innerHTML=`
+    <div class="exp-header">
+      <div class="exp-result ${correct?'correct':'wrong'}">${correct?'✓ CORRECT CALL':'✗ WRONG CALL'}</div>
+      <div class="exp-points ${correct?'earned':'zero'}">${correct?'+'+pts+' pts (+'+timeBonus+' speed bonus)':'No points'}</div>
+    </div>
+    <div class="exp-section">
+      <div class="exp-label">Correct Decision</div>
+      <div class="exp-text"><strong>${shouldEscalate?'ESCALATE':'DO NOT ESCALATE'}</strong> — ${q.reason}</div>
+    </div>
+    <button class="next-btn" onclick="nextQuestion()">${state.idx+1<state.questions.length?'NEXT ALERT →':'SEE RESULTS →'}</button>
+  `;
+  if(!correct) showScorePopup(-50,'negative');
+}
+
+function startTimer(){
+  state.timeLeft=30;
+  const el=document.getElementById('timerDisplay');
+  el.textContent=30;el.className='gtb-timer';
+  clearInterval(state.timerInterval);
+  state.timerInterval=setInterval(()=>{
+    if(state.answered){clearInterval(state.timerInterval);return;}
+    state.timeLeft--;
+    el.textContent=state.timeLeft;
+    if(state.timeLeft<=10)el.className='gtb-timer warn';
+    if(state.timeLeft<=5)el.className='gtb-timer danger';
+    if(state.timeLeft<=0){
+      clearInterval(state.timerInterval);
+      autoFailTriage();
+    }
+  },1000);
+}
+
+function autoFailTriage(){
+  if(state.answered)return;
+  state.answered=true;
+  updateScore(0,false);
+  const q=state.questions[state.idx];
+  const expDiv=document.getElementById('explanation');
+  expDiv.classList.add('show');
+  expDiv.innerHTML=`
+    <div class="exp-header"><div class="exp-result wrong">⏱ TIME'S UP!</div><div class="exp-points zero">No points</div></div>
+    <div class="exp-section"><div class="exp-label">Correct Decision</div>
+    <div class="exp-text"><strong>${q.escalate?'ESCALATE':'DO NOT ESCALATE'}</strong> — ${q.reason}</div></div>
+    <button class="next-btn" onclick="nextQuestion()">${state.idx+1<state.questions.length?'NEXT →':'RESULTS →'}</button>
+  `;
+}
+
+// ── FIELD EXTRACTOR mode ──
+function renderFieldEx(q, body){
+  body.innerHTML = `
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap">
+      <span class="cat-badge cat-${q.cat}">${q.cat.toUpperCase()}</span>
+      <span class="q-number">Question ${state.idx+1} of ${state.questions.length}</span>
+      <span class="q-diff" style="margin-left:auto">${diffStars(q.diff)}</span>
+    </div>
+    ${renderLogWindow(q)}
+    <div class="question-box">
+      <div class="q-context">🧩 Extract the Critical Field</div>
+      <div class="q-text">${q.question}</div>
+    </div>
+    <div class="answers-grid">
+      ${q.field_options.map((opt,i)=>`
+        <button class="answer-btn" onclick="checkField(this,'${escAttr(opt)}','${escAttr(q.correct_field)}')">
+          <div class="ans-label">FIELD ${String.fromCharCode(65+i)}</div>
+          <div class="ans-text" style="font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--cyan2)">${escHtml(opt)}</div>
+          <div class="ans-icon">${opt===q.correct_field?'✅':'❌'}</div>
+        </button>`).join('')}
+    </div>
+    <div class="explanation" id="explanation"></div>
+  `;
+}
+
+function checkField(btn, chosen, correct){
+  if(state.answered)return;
+  state.answered=true;
+  const isCorrect = chosen===correct;
+  btn.classList.add(isCorrect?'correct':'wrong');
+  document.querySelectorAll('.answer-btn').forEach(b=>{
+    if(b!==btn)b.classList.add('disabled');
+    const t=b.querySelector('.ans-text');
+    if(t&&t.textContent.trim()===correct)b.classList.add('correct');
+  });
+  const pts=isCorrect?100:0;
+  updateScore(pts,isCorrect);
+  const q=state.questions[state.idx];
+  const expDiv=document.getElementById('explanation');
+  expDiv.classList.add('show');
+  expDiv.innerHTML=`
+    <div class="exp-header">
+      <div class="exp-result ${isCorrect?'correct':'wrong'}">${isCorrect?'✓ CORRECT':'✗ WRONG'}</div>
+      <div class="exp-points ${isCorrect?'earned':'zero'}">${isCorrect?'+100 pts':'0 pts'}</div>
+    </div>
+    <div class="exp-section">
+      <div class="exp-label">Why This Field</div>
+      <div class="exp-text">${q.explanation.why}</div>
+    </div>
+    <div class="exp-section">
+      <div class="exp-label">💡 Remember</div>
+      <div class="exp-text">${q.explanation.lesson}</div>
+    </div>
+    <button class="next-btn" onclick="nextQuestion()">${state.idx+1<state.questions.length?'NEXT FIELD →':'SEE RESULTS →'}</button>
+  `;
+  showScorePopup(isCorrect?'+100':'WRONG', isCorrect?'positive':'negative');
+}
+
+// ═══════════════════════════════════════════════
+// ANSWER CHECKING
+// ═══════════════════════════════════════════════
+function checkAnswer(btn, correct, idx){
+  if(state.answered) return;
+  state.answered = true;
+  clearInterval(state.timerInterval);
+  btn.classList.add(correct?'correct':'wrong');
+  document.querySelectorAll('.answer-btn').forEach(b=>{
+    if(b!==btn) b.classList.add('disabled');
+    const t=b.querySelector('.ans-icon');
+    if(t) t.style.display = 'block';
+  });
+  const pts = correct ? (state.hintUsed?50:100) : 0;
+  updateScore(pts, correct);
+  const q = state.questions[state.idx];
+  showExplanation(q, correct, pts);
+  showScorePopup(correct?(state.hintUsed?'+50':'+100'):'WRONG', correct?'positive':'negative');
+  if(state.streak>=3) showScorePopup('🔥 STREAK!','bonus');
+}
+
+function showExplanation(q, correct, pts, extra=''){
+  const e = q.explanation;
+  if(!e) return;
+  const expDiv = document.getElementById('explanation');
+  if(!expDiv) return;
+  expDiv.classList.add('show');
+  expDiv.innerHTML = `
+    <div class="exp-header">
+      <div class="exp-result ${correct?'correct':'wrong'}">${correct?'✓ CORRECT':'✗ INCORRECT'}</div>
+      ${extra?`<div style="font-size:12px;color:var(--muted)">${extra}</div>`:''}
+      <div class="exp-points ${pts>0?'earned':'zero'}">${pts>0?'+'+pts+' pts':'No points'}</div>
+    </div>
+    ${e.verdict?`<div class="exp-section"><div class="exp-label">⚠️ Verdict</div><div class="exp-text" style="font-size:15px;font-weight:700;color:var(--red2)">${e.verdict}</div></div>`:''}
+    ${e.why?`<div class="exp-section"><div class="exp-label">🔍 Analysis</div><div class="exp-text">${e.why}</div></div>`:''}
+    ${e.iocs&&e.iocs.length?`<div class="exp-section"><div class="exp-label">🚩 Indicators of Compromise (IOCs)</div><div class="exp-iocs">${e.iocs.map(i=>`<span class="exp-ioc">${i}</span>`).join('')}</div></div>`:''}
+    ${e.mitre&&e.mitre.length?`<div class="exp-section"><div class="exp-label">🎯 MITRE ATT&CK</div><div>${e.mitre.map(m=>`<span class="exp-mitre">${m}</span>`).join('')}</div></div>`:''}
+    ${e.action?`<div class="exp-section"><div class="exp-label">🛡️ What to Do Now</div><div class="exp-text">${e.action}</div></div>`:''}
+    ${e.lesson?`<div class="exp-section"><div class="exp-label">💡 Analyst Lesson</div><div class="exp-text" style="color:#8ad6b0">${e.lesson}</div></div>`:''}
+    <button class="next-btn" onclick="nextQuestion()">${state.idx+1<state.questions.length?'NEXT QUESTION →':'SEE RESULTS →'}</button>
+  `;
+}
+
+// ═══════════════════════════════════════════════
+// SCORE & STATE
+// ═══════════════════════════════════════════════
+function updateScore(pts, correct){
+  state.total++;
+  state.timings.push((Date.now()-state.startTime)/1000);
+  state.startTime=Date.now();
+  if(correct){
+    state.correct++;
+    state.streak++;
+    if(state.streak>state.bestStreak) state.bestStreak=state.streak;
+    if(state.streak>=3) pts+=Math.floor(state.streak*10);
+  } else {
+    state.streak=0;
+  }
+  state.score=Math.max(0,state.score+pts);
+  updateTopBar();
+}
+
+function updateTopBar(){
+  document.getElementById('scoreDisplay').textContent = state.score;
+  const s=document.getElementById('streakDisplay');
+  s.textContent = `🔥 ${state.streak}x`;
+  s.className = 'gtb-streak streak-display'+(state.streak>=3?' hot':'');
+  document.getElementById('levelDisplay').textContent = `Q ${state.idx+1}/${state.questions.length}`;
+}
+
+function showScorePopup(text, type){
+  const el=document.createElement('div');
+  el.className=`score-popup ${type}`;
+  el.textContent=text;
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(),1600);
+}
+
+function nextQuestion(){
+  state.idx++;
+  if(state.idx>=state.questions.length){showResults();return;}
+  renderQuestion();
+}
+
+function showHint(btn){
+  state.hintUsed=true;
+  btn.style.display='none';
+  btn.nextElementSibling.classList.add('show');
+  showScorePopup('-50','negative');
+}
+
+// ═══════════════════════════════════════════════
+// RESULTS
+// ═══════════════════════════════════════════════
+function showResults(){
+  clearInterval(state.timerInterval);
+  document.getElementById('gameScreen').style.display='none';
+  const rs=document.getElementById('resultsScreen');
+  rs.classList.add('active');
+
+  const pct=state.total>0?Math.round((state.correct/state.total)*100):0;
+  let grade,title,sub;
+  if(pct>=95){grade='S';title='ELITE ANALYST';sub='You think like a Tier 3 threat hunter. Outstanding.'}
+  else if(pct>=80){grade='A';title='STRONG ANALYST';sub='Solid threat detection skills. Ready for SOC work.'}
+  else if(pct>=65){grade='B';title='DEVELOPING ANALYST';sub='Good foundation. Keep practicing the weak areas.'}
+  else if(pct>=50){grade='C';title='JUNIOR ANALYST';sub='You caught some threats. Study the explanations and retry.'}
+  else{grade='F';title='KEEP STUDYING';sub='Review the roadmap materials and try again.'}
+
+  document.getElementById('resultGrade').textContent=grade;
+  document.getElementById('resultGrade').className='result-grade '+grade;
+  document.getElementById('resultTitle').textContent=title;
+  document.getElementById('resultSub').textContent=sub;
+  document.getElementById('finalScore').textContent=state.score;
+  document.getElementById('finalCorrect').textContent=`${state.correct}/${state.total}`;
+  document.getElementById('finalStreak').textContent=state.bestStreak;
+  const avgTime=state.timings.length?Math.round(state.timings.reduce((a,b)=>a+b,0)/state.timings.length):0;
+  document.getElementById('finalTime').textContent=avgTime+'s';
+
+  const achievements=[];
+  if(pct===100) achievements.push({e:'🏆',t:'Perfect Score'});
+  if(state.bestStreak>=3) achievements.push({e:'🔥',t:'Hot Streak x'+state.bestStreak});
+  if(state.score>=500) achievements.push({e:'⭐',t:'500+ Points'});
+  if(avgTime<=15) achievements.push({e:'⚡',t:'Speed Demon'});
+  if(!state.hintUsed) achievements.push({e:'🧠',t:'No Hints Needed'});
+  if(state.total>=8) achievements.push({e:'💪',t:'Full Session'});
+  document.getElementById('achievementsList').innerHTML=achievements.map(a=>`<div class="achievement"><span>${a.e}</span>${a.t}</div>`).join('');
+}
+
+// ═══════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════
+function renderLogWindow(q){
+  const log = q.log||[];
+  const lines = log.map(l=>{
+    if(l.raw!==undefined) return `<span class="log-line ${l.cls==='fail'?'highlight-red':l.cls==='warn'?'highlight-amber':''}" style="display:block">${escHtml(l.raw)}</span>`;
+    let line=`<span class="l-ts">${l.t||''}</span> `;
+    if(l.host) line+=`<span class="l-host">${l.host}</span> `;
+    if(l.proc) line+=`<span class="l-proc">${l.proc}</span>: `;
+    line+=`<span class="${l.cls==='fail'?'l-fail':l.cls==='ok'?'l-ok':'l-warn'}">${escHtml(l.msg||'')}</span>`;
+    if(l.ip) line+=`<span class="l-ip">${l.ip}</span>`;
+    if(l.rest) line+=`<span class="l-normal">${escHtml(l.rest)}</span>`;
+    return `<span class="log-line ${l.cls==='fail'?'highlight-red':l.cls==='warn'?'highlight-amber':''}" style="display:block">${line}</span>`;
+  }).join('');
+  return `<div class="log-window">
+    <div class="lw-header">
+      <div class="lw-dots"><div class="lw-dot r"></div><div class="lw-dot y"></div><div class="lw-dot g"></div></div>
+      <div class="lw-title">${q.file||'log'}</div>
+      <div class="lw-badge cat-${q.cat}" style="font-family:'JetBrains Mono',monospace;font-size:10px;padding:2px 8px;border-radius:4px">${(q.cat||'').toUpperCase()}</div>
+    </div>
+    <div class="lw-body">${lines}</div>
+  </div>`;
+}
+
+function diffStars(d){
+  return `<div class="difficulty-stars">${[1,2,3].map(i=>`<span class="star${i<=d?' lit':''}">★</span>`).join('')}</div>`;
+}
+
+function escHtml(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function escAttr(s){ return String(s||'').replace(/'/g,"\\'").replace(/"/g,'&quot;'); }
+</script>
+</body>
+</html>
