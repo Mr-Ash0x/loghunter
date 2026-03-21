@@ -3,8 +3,8 @@
 > **Free, browser-based training game for aspiring SOC Analysts.**  
 > Practice reading raw logs, identifying attacks, and making triage decisions — just like a real Security Operations Center job.
 
-🔗 **[▶ Play Live →]([https://mr-ash0x.github.io/loghunter/])**
-
+🔗 **[▶ Play Live →](https://mr-ash0x.github.io/loghunter/)**
+ 
 ---
 
 ## 🎮 Game Modes
