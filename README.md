@@ -55,5 +55,6 @@
 
 ---
 
+
 **Built for SOC Analyst Aspirant.**  
 No backend, no login, no data collected. Pure front-end HTML/CSS/JS.
