@@ -38,7 +38,15 @@
 - 💡 Hint penalty: **-50 pts**
 - 🎖️ Achievements: Perfect Score, Hot Streak, Speed Demon, No Hints
 
+## 📚 Log Types Included
 
+- `Linux /var/log/auth.log` — SSH, sudo, user creation
+- `Windows Security Event Log` — EventIDs 4624/4625/4688/4769/4662
+- `Apache/Nginx access.log` — Web attacks, scanners
+- `Firewall logs` — Port scans, lateral movement
+- `DNS query logs` — DGA, tunneling, C2 beaconing
+- `AWS CloudTrail JSON` — IAM abuse, cloud attacks
+- `Sysmon EVTX` — Process creation, network connections
 
 ## 🛡️ MITRE ATT&CK Coverage
 
