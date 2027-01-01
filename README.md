@@ -9,6 +9,13 @@
 
 ## 🎮 Game Modes
 
+| Mode | What You Learn |
+|---|---|
+| 🎯 **Attack Identifier** | Read raw logs → classify the attack type |
+| 🔍 **Spot the Threat** | Find ALL malicious lines in mixed log output |
+| ⏱️ **Timeline Builder** | Drag & drop events into correct attack sequence |
+| 🚨 **Rapid Triage** | 30-second timer — escalate or monitor? |
+| 🧩 **Field Extractor** | Pinpoint the exact IOC field in a log entry |
 
 ## 📋 What's Covered
 
